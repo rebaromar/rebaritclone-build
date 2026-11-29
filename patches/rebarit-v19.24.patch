@@ -248,15 +248,9 @@
              result.password=new String(Base64.decode(p[5], Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING),StandardCharsets.UTF_8);
 --- a/ClonePhone/tests/PairingTest.java
 +++ b/ClonePhone/tests/PairingTest.java
-@@ -7,27 +7,49 @@
- public class PairingTest {
+@@ -8,26 +8,43 @@
   static void check(boolean ok){if(!ok)throw new AssertionError();}
   static void bad(String value){try{Pairing.parse(value);throw new AssertionError(value);}catch(IllegalArgumentException expected){}}
-+ static String decode(LuminanceSource luminance,Map<DecodeHintType,Object> hints)throws ReaderException{
-+  MultiFormatReader reader=new MultiFormatReader();
-+  try{return reader.decode(new BinaryBitmap(new HybridBinarizer(luminance)),hints).getText();}
-+  catch(NotFoundException miss){return reader.decode(new BinaryBitmap(new GlobalHistogramBinarizer(luminance)),hints).getText();}
-+ }
   public static void main(String[] args)throws Exception{
 -  String key=SecureChannel.newCode();
 +  String key="0123456789ABCDEF0123456789ABCDEF";
@@ -294,8 +288,8 @@
 -    String image=new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(size,size,pixels)))).getText();
 -    String camera=new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new PlanarYUVLuminanceSource(frame,size,size,0,0,size,size,false)))).getText();
 +    try{
-+    String image=decode(new RGBLuminanceSource(size,size,pixels),decodeHints);
-+    String camera=decode(new PlanarYUVLuminanceSource(frame,size,size,0,0,size,size,false),decodeHints);
++    String image=QrDecoder.decode(new RGBLuminanceSource(size,size,pixels),decodeHints).getText();
++    String camera=QrDecoder.decode(new PlanarYUVLuminanceSource(frame,size,size,0,0,size,size,false),decodeHints).getText();
      check(image.equals(qrPayload));check(camera.equals(qrPayload));
 +    }catch(ReaderException miss){throw new AssertionError("QR decode failed at "+size+"px, rotation "+rotate+", source="+Pairing.parse(qrPayload).sourceHost+", hotspot="+qrPayload.startsWith("rebaritclone:v3"),miss);}
     }
@@ -306,15 +300,7 @@
  }
 --- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/ScanActivity.java
 +++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/ScanActivity.java
-@@ -11,6 +11,7 @@
- import android.widget.*;
- import com.google.zxing.*;
- import com.google.zxing.common.HybridBinarizer;
-+import com.google.zxing.common.GlobalHistogramBinarizer;
- import java.util.*;
- import java.util.concurrent.*;
- import java.util.concurrent.atomic.AtomicBoolean;
-@@ -74,8 +75,13 @@
+@@ -74,8 +74,9 @@
                          new PlanarYUVLuminanceSource(data,width,height,left,top,cropWidth,cropHeight,false))));
              } catch (NotFoundException centeredMiss) {
                  reader.reset();
@@ -322,11 +308,50 @@
 -                        new PlanarYUVLuminanceSource(data,width,height,0,0,width,height,false))),hints);
 +                hints.put(DecodeHintType.TRY_HARDER,Boolean.TRUE);
 +                LuminanceSource fullFrame=new PlanarYUVLuminanceSource(data,width,height,0,0,width,height,false);
-+                try {
-+                    result=reader.decode(new BinaryBitmap(new HybridBinarizer(fullFrame)),hints);
-+                } catch (NotFoundException fullFrameMiss) {
-+                    result=reader.decode(new BinaryBitmap(new GlobalHistogramBinarizer(fullFrame)),hints);
-+                }
++                result=QrDecoder.decode(fullFrame,hints);
              }
              String pairing=result.getText();Pairing.parse(pairing);
              if(active&&!done){done=true;runOnUiThread(()->{setResult(RESULT_OK,new Intent().putExtra("pairing",pairing));finish();});}
+--- /dev/null
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/QrDecoder.java
+@@ -0,0 +1,40 @@
++package com.abdulla.clonephone;
++
++import com.google.zxing.BinaryBitmap;
++import com.google.zxing.DecodeHintType;
++import com.google.zxing.LuminanceSource;
++import com.google.zxing.MultiFormatReader;
++import com.google.zxing.NotFoundException;
++import com.google.zxing.PlanarYUVLuminanceSource;
++import com.google.zxing.Result;
++import com.google.zxing.common.GlobalHistogramBinarizer;
++import com.google.zxing.common.HybridBinarizer;
++import java.util.Map;
++
++public final class QrDecoder {
++    private QrDecoder() {}
++
++    public static Result decode(LuminanceSource frame, Map<DecodeHintType, ?> hints)
++            throws NotFoundException {
++        MultiFormatReader reader = new MultiFormatReader();
++        try {
++            return reader.decode(new BinaryBitmap(new HybridBinarizer(frame)), hints);
++        } catch (NotFoundException hybridMiss) {
++            try {
++                return reader.decode(new BinaryBitmap(new GlobalHistogramBinarizer(frame)), hints);
++            } catch (NotFoundException histogramMiss) {
++                // Try the opposite scan order when ZXing picks the wrong finder pattern.
++                int width = frame.getWidth();
++                int height = frame.getHeight();
++                byte[] pixels = frame.getMatrix();
++                byte[] rotated = new byte[width * height];
++                for (int i = 0; i < rotated.length; i++) {
++                    rotated[i] = pixels[rotated.length - 1 - i];
++                }
++                LuminanceSource reversed = new PlanarYUVLuminanceSource(
++                        rotated, width, height, 0, 0, width, height, false);
++                return reader.decode(new BinaryBitmap(new HybridBinarizer(reversed)), hints);
++            }
++        }
++    }
++}

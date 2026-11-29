@@ -98,7 +98,7 @@ jobs:
           zxing="$project/app/libs/zxing-core-3.5.3.jar"
           javac --release 8 -encoding UTF-8 -cp "$zxing" -d protocol-test-classes \
             .github/test-support/android/util/Base64.java \
-            "$java_src/Pairing.java" "$java_src/SecureChannel.java" "$java_src/TransferFailure.java" \
+            "$java_src/Pairing.java" "$java_src/QrDecoder.java" "$java_src/SecureChannel.java" "$java_src/TransferFailure.java" \
             "$project/tests/PairingTest.java"
           java -cp "protocol-test-classes:$zxing" PairingTest
 
