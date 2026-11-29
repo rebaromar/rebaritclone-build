@@ -14,6 +14,7 @@ on:
       - 'patches/rebarit-v19.26.patch'
       - 'patches/rebarit-v19.27.patch'
       - 'patches/rebarit-v19.28.patch'
+      - 'patches/rebarit-v19.29.patch'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -63,6 +64,10 @@ jobs:
           fi
           if [ "$SOURCE_VERSION" = "19.27" ]; then
             git apply --directory=source patches/rebarit-v19.28.patch
+            SOURCE_VERSION=19.28
+          fi
+          if [ "$SOURCE_VERSION" = "19.28" ]; then
+            git apply --directory=source patches/rebarit-v19.29.patch
             rm -f rebaritclone-source.zip
             (cd source && zip -qr -X ../rebaritclone-source.zip ClonePhone)
           fi

@@ -1,0 +1,25 @@
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
+@@ -479,9 +479,6 @@
+         menu.setOnClickListener(this::showMainMenu);
+ 
+         premiumHomeCard(
+-                receiveText("مۆبايل بۆ مۆبايل","Phone to phone","من هاتف إلى هاتف"),
+-                R.drawable.action_clone,0xff1677ff,0xff4ba1ff,0xffeef6ff,()->deviceRoles(false));
+-        premiumHomeCard(
+                 receiveText("ناردن","Send","إرسال"),
+                 R.drawable.action_send,0xff0fbf62,0xff35d97d,0xffeffcf4,this::openSendPicker);
+         premiumHomeCard(
+--- a/ClonePhone/app/build.gradle
++++ b/ClonePhone/app/build.gradle
+@@ -7,8 +7,8 @@
+         applicationId 'com.abdulla.clonephone'
+         minSdk 23
+         targetSdk 34
+-        versionCode 218
+-        versionName '19.28'
++        versionCode 219
++        versionName '19.29'
+     }
+     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+     kotlinOptions { jvmTarget = '17' }
