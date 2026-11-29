@@ -111,7 +111,10 @@ jobs:
 
       - name: Build APK
         working-directory: source/ClonePhone
-        run: ./gradlew --no-daemon assembleRelease
+        run: |
+          # Maven Central can rate-limit requests from shared GitHub runners.
+          sed -i 's#mavenCentral()#maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }#g' settings.gradle
+          ./gradlew --no-daemon assembleRelease
 
       - name: Prepare APK
         run: |
