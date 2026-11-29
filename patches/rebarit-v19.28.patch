@@ -1,0 +1,39 @@
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
+@@ -1231,9 +1231,13 @@
+     private void usePair(String value){
+         final Pairing peer;
+         try{peer=Pairing.parse(value);}catch(IllegalArgumentException error){alert(UiText.t(62),UiText.t(63));return;}
++        boolean cloning=phoneCloneSource||phoneCloneController;
++        if(cloning&&peer.sourceHost!=phoneCloneController){
++            alert(UiText.t(62),receiveText("QR ـی مۆبایلی بەرامبەر سکان بکە","Scan the opposite phone role","امسح رمز الهاتف ذي الدور المقابل"));
++            return;
++        }
+         try{pendingPeer=peer;
+             if(busy&&!usbMode){
+-                if((phoneCloneSource||phoneCloneController)&&peer.sourceHost!=phoneCloneController){alert(UiText.t(62),UiText.t(63));return;}
+                 closeActiveSocket();
+                 if(!peer.ssid.isEmpty()&&Build.VERSION.SDK_INT>=29)hotspot.connect(peer,new HotspotLink.ClientCallback(){
+                     public void ready(Network network){if(!isDestroyed()&&!cancelled){transferNetwork=network;hotspot.performance(true);}}
+@@ -1242,7 +1246,7 @@
+                 else transferNetwork=hotspot.currentWifi();
+                 showReconnectWaiting();return;
+             }
+-            if(phoneCloneSource||phoneCloneController){if(peer.sourceHost!=phoneCloneController){alert(UiText.t(62),receiveText("QR ـی مۆبایلی بەرامبەر سکان بکە","Scan the opposite phone role","امسح رمز الهاتف ذي الدور المقابل"));return;}connectCloneReceiver(peer);return;}
++            if(cloning){connectCloneReceiver(peer);return;}
+             if(!peer.ssid.isEmpty()&&Build.VERSION.SDK_INT>=29)wifiPermission(()->connectHotspot(peer));
+             else {transferNetwork=hotspot.currentWifi();if(transferNetwork==null)manualJoin(peer);else pairedWifi(peer);}
+         }catch(Exception error){android.util.Log.w("CloneLink","Unable to start pairing",error);alert(receiveText("پەیوەندی نەکرا","Connection failed","تعذر الاتصال"),friendly(error));}
+--- a/ClonePhone/app/build.gradle
++++ b/ClonePhone/app/build.gradle
+@@ -7,8 +7,8 @@
+         applicationId 'com.abdulla.clonephone'
+         minSdk 23
+         targetSdk 34
+-        versionCode 217
+-        versionName '19.27'
++        versionCode 218
++        versionName '19.28'
+     }
+     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+     kotlinOptions { jvmTarget = '17' }
