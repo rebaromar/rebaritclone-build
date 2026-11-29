@@ -5,10 +5,12 @@ on:
   push:
     branches:
       - main
+      - codex/wifi-qr-19-25
     paths:
       - 'rebaritclone-source.zip'
       - 'release-notes.txt'
       - 'patches/rebarit-v19.24.patch'
+      - 'patches/rebarit-v19.25.patch'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -42,6 +44,10 @@ jobs:
           SOURCE_VERSION=$(grep -oE "versionName '[^']+'" source/ClonePhone/app/build.gradle | head -n1 | cut -d"'" -f2)
           if [ "$SOURCE_VERSION" = "19.23" ]; then
             git apply --directory=source patches/rebarit-v19.24.patch
+            SOURCE_VERSION=19.24
+          fi
+          if [ "$SOURCE_VERSION" = "19.24" ]; then
+            git apply --directory=source patches/rebarit-v19.25.patch
             rm -f rebaritclone-source.zip
             (cd source && zip -qr -X ../rebaritclone-source.zip ClonePhone)
           fi
@@ -140,6 +146,7 @@ jobs:
           fi
 
       - name: Persist verified source archive
+        if: github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail
@@ -160,6 +167,7 @@ jobs:
           retention-days: 30
 
       - name: Publish APK as a GitHub release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
