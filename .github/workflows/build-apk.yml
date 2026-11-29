@@ -8,6 +8,7 @@ on:
     paths:
       - 'rebaritclone-source.zip'
       - 'release-notes.txt'
+      - 'patches/rebarit-v19.24.patch'
       - '.github/workflows/build-apk.yml'
 
 permissions:

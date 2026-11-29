@@ -248,11 +248,20 @@
              result.password=new String(Base64.decode(p[5], Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING),StandardCharsets.UTF_8);
 --- a/ClonePhone/tests/PairingTest.java
 +++ b/ClonePhone/tests/PairingTest.java
-@@ -15,7 +15,16 @@
+@@ -8,26 +8,41 @@
+  static void check(boolean ok){if(!ok)throw new AssertionError();}
+  static void bad(String value){try{Pairing.parse(value);throw new AssertionError(value);}catch(IllegalArgumentException expected){}}
+  public static void main(String[] args)throws Exception{
+-  String key=SecureChannel.newCode();
++  String key="0123456789ABCDEF0123456789ABCDEF";
+   String hotspot=Pairing.encodeHotspot(Arrays.asList("192.168.43.1"),key,"Rebar ڕێبەر", "safe12345");
+   Pairing hp=Pairing.parse(hotspot);check(hp.ssid.equals("Rebar ڕێبەر")&&hp.password.equals("safe12345"));
+   bad("rebaritclone:v3:192.168.43.1:"+key+":@@:@@");
    String payload=Pairing.encode(Arrays.asList("192.168.43.1","10.0.0.5"),key);
    Pairing p=Pairing.parse(payload);check(p.hosts.size()==2);check(Arrays.equals(p.key,SecureChannel.parseCode(key)));
    bad("https://example.com");bad("rebaritclone:v2:127.0.0.1:"+key);bad("rebaritclone:v2:8.8.8.8:"+key);bad("rebaritclone:v2:192.168.999.1:"+key);bad("rebaritclone:v2:172.32.1.1:"+key);bad("rebaritclone:v2:192.168.0.1:1234");bad("rebaritclone:v1:192.168.0.1:"+key);
 -  for(String qrPayload:new String[]{payload,hotspot})for(int size:new int[]{280,660}){
+-   BitMatrix matrix=new QRCodeWriter().encode(qrPayload,BarcodeFormat.QR_CODE,size,size);
 +  check(!p.sourceHost && !hp.sourceHost);
 +  for(String receiverQr:new String[]{payload,hotspot}){
 +   Pairing source=Pairing.parse(receiverQr+":source");
@@ -262,11 +271,24 @@
 +   check(source.ssid.equals(receiver.ssid)&&source.password.equals(receiver.password));
 +  }
 +  bad(hotspot+":source:source");
++  Map<DecodeHintType,Object> decodeHints=new EnumMap<>(DecodeHintType.class);
++  decodeHints.put(DecodeHintType.POSSIBLE_FORMATS,Collections.singletonList(BarcodeFormat.QR_CODE));
++  decodeHints.put(DecodeHintType.TRY_HARDER,true);
++  Map<EncodeHintType,Object> encodeHints=new EnumMap<>(EncodeHintType.class);
++  encodeHints.put(EncodeHintType.ERROR_CORRECTION,com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.H);
++  encodeHints.put(EncodeHintType.MARGIN,4);
 +  for(String qrPayload:new String[]{payload,hotspot,payload+":source",hotspot+":source"})for(int size:new int[]{280,660}){
-    BitMatrix matrix=new QRCodeWriter().encode(qrPayload,BarcodeFormat.QR_CODE,size,size);
++   BitMatrix matrix=new QRCodeWriter().encode(qrPayload,BarcodeFormat.QR_CODE,size,size,encodeHints);
     for(int rotate=0;rotate<4;rotate++){
      int[] pixels=new int[size*size];byte[] frame=new byte[size*size*3/2];
-@@ -28,6 +37,6 @@
+     for(int y=0;y<size;y++)for(int x=0;x<size;x++){
+      int a=x,b=y;for(int r=0;r<rotate;r++){int old=a;a=size-1-b;b=old;}
+      boolean black=matrix.get(a,b);pixels[y*size+x]=black?0xff000000:0xffffffff;frame[y*size+x]=(byte)(black?0:255);
+     }
+-    String image=new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(size,size,pixels)))).getText();
+-    String camera=new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new PlanarYUVLuminanceSource(frame,size,size,0,0,size,size,false)))).getText();
++    String image=new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(size,size,pixels))),decodeHints).getText();
++    String camera=new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new PlanarYUVLuminanceSource(frame,size,size,0,0,size,size,false))),decodeHints).getText();
      check(image.equals(qrPayload));check(camera.equals(qrPayload));
     }
    }
@@ -274,3 +296,13 @@
 +  System.out.println("PASS: strict private-address pairing, invalid input rejection, both phone roles, QR image and camera luminance roundtrips at two sizes in four orientations");
   }
  }
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/ScanActivity.java
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/ScanActivity.java
+@@ -74,6 +74,7 @@
+                         new PlanarYUVLuminanceSource(data,width,height,left,top,cropWidth,cropHeight,false))));
+             } catch (NotFoundException centeredMiss) {
+                 reader.reset();
++                hints.put(DecodeHintType.TRY_HARDER,Boolean.TRUE);
+                 result=reader.decode(new BinaryBitmap(new HybridBinarizer(
+                         new PlanarYUVLuminanceSource(data,width,height,0,0,width,height,false))),hints);
+             }
