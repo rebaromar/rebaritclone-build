@@ -13,7 +13,12 @@ adb logcat -c
 adb shell am start -W -n "$app/.DesignPreviewActivity" --es language en
 tap_or_check() {
     local text="$1" coordinates=""
-    for attempt in {1..5}; do
+    for attempt in {1..8}; do
+        # The emulator's background launcher can leave a system dialog over our activity.
+        if adb shell dumpsys window | grep -F 'mCurrentFocus=' | grep -q 'Application Not Responding: com.google.android.apps.nexuslauncher'; then
+            adb shell am force-stop com.google.android.apps.nexuslauncher
+            adb shell am start -W -n "$app/.DesignPreviewActivity" --es language en
+        fi
         adb shell uiautomator dump /sdcard/usb-smoke.xml >/dev/null
         adb pull /sdcard/usb-smoke.xml usb-smoke.xml >/dev/null
         coordinates=$(python3 - "$text" <<'PY'
