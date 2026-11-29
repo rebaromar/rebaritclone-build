@@ -1,0 +1,212 @@
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
+@@ -333,7 +333,9 @@
+         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+         body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(0,dp(12),0,dp(28));scroll.addView(body);
+         if(step>0){steps(step);gap(22);}
+-        text(title,27,INK,true);gap(8);subtitle=text(description,14,MUTED,false);gap(22);
++        text(title,27,INK,true);subtitle=text(description,14,MUTED,false);
++        if(description.isEmpty())subtitle.setVisibility(View.GONE);else subtitle.setPadding(0,dp(8),0,0);
++        gap(20);
+         CloneDesign.enter(body);
+     }
+     private void steps(int active){body.addView(CloneDesign.steps(this,active),new LinearLayout.LayoutParams(-1,-2));}
+@@ -423,26 +425,73 @@
+     private void home(){
+         if(!busy){cloneSourceHost=false;stopLink();senderPaired=false;selectedUsbChannel=null;phoneCloneController=false;phoneCloneSource=false;cloneControllerAuthorized=false;restartCloneBand=false;restartReceiveBand=false;}
+         closeGallery();screen="home";transferDashboard=null;
+-        getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));
+-        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setLayoutDirection(UiText.direction());root.setBackgroundColor(BG);root.setPadding(dp(20),dp(8),dp(20),0);setContentView(root);
+-        root.addView(CloneDesign.appBar(this,versionName(),null,this::showMainMenu),new LinearLayout.LayoutParams(-1,-2));
+-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(0,dp(14),0,dp(28));scroll.addView(body);
+-        text(receiveText("داتاکانت، لە شوێنی نوێ.","Your data. A new beginning.","بياناتك، بداية جديدة."),26,INK,true);
+-        TextView intro=text(receiveText("گواستنەوەیەکی سادە، هەنگاو بە هەنگاو.","A simple move, one step at a time.","انتقال بسيط، خطوة بخطوة."),14,MUTED,false);intro.setPadding(0,dp(6),0,dp(20));
+-        LinearLayout hero=new LinearLayout(this);hero.setOrientation(LinearLayout.VERTICAL);hero.setPadding(dp(22),dp(20),dp(22),dp(20));hero.setBackground(CloneDesign.gradient(this,CloneDesign.NAVY,0xff243d79,28));body.addView(hero,new LinearLayout.LayoutParams(-1,-2));
+-        TextView tag=label(receiveText("مۆبایل بۆ مۆبایل","PHONE TO PHONE","من هاتف إلى هاتف"),12,CloneDesign.TEAL,true);hero.addView(tag);
+-        TextView title=label(receiveText("ئامادەی مۆبایلی تازەیت؟","Ready for your new phone?","جاهز لهاتفك الجديد؟"),25,Color.WHITE,true);title.setPadding(0,dp(8),0,0);hero.addView(title);
+-        TextView sub=label(receiveText("وێنە، ڤیدیۆ، ئەپ و فایلەکانت بگوازەوە.","Bring your photos, videos, apps and files.","انقل صورك وفيديوهاتك وتطبيقاتك وملفاتك."),13,0xffc4d0e9,false);sub.setPadding(0,dp(7),0,0);hero.addView(sub);
+-        hero.addView(new CloneDesign.Devices(this,true),new LinearLayout.LayoutParams(-1,dp(166)));
+-        Button begin=new Button(this);CloneDesign.button(begin,false);begin.setText(receiveText("دەستپێکردنی گواستنەوە","Start your move","ابدأ النقل"));begin.setTextColor(CloneDesign.NAVY);hero.addView(begin,new LinearLayout.LayoutParams(-1,-2));begin.setOnClickListener(v->deviceRoles(false));
+-        gap(24);text(receiveText("گواستنەوەی فایل","File transfer","نقل الملفات"),17,INK,true);gap(12);
+-        premiumHomeCard(receiveText("ناردن","Send","إرسال"),R.drawable.action_send,0xff168e78,0,0,this::openSendPicker);
+-        premiumHomeCard(receiveText("وەرگرتن","Receive","استقبال"),R.drawable.action_receive,BLUE,0,0,this::startReceiveQr);
+-        premiumHomeCard(receiveText("گواستنەوە بە کێبڵ","Cable transfer","النقل عبر كابل"),R.drawable.action_usb,0xff9a5bca,0,0,this::usbRoles);
+-        Button history=button(receiveText("مێژووی گواستنەوە","Transfer history","سجل النقل"),false,this::showTransferHistory);history.setTextSize(14);
+-        TextView footer=text(receiveText("داتا ڕاستەوخۆ لەنێوان مۆبایلەکان دەگوازرێتەوە.","Your data moves directly between the phones.","تُنقل بياناتك مباشرة بين الهاتفين."),12,MUTED,false);footer.setGravity(Gravity.CENTER);footer.setPadding(dp(12),dp(12),dp(12),0);
+-        CloneDesign.enter(body);
+-        root.post(()->{if(!isDestroyed()&&"home".equals(screen)){getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}});
++        getWindow().setStatusBarColor(0xfff7faff);
++        getWindow().setNavigationBarColor(0xfff7faff);
++        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
++
++        root=new LinearLayout(this);
++        root.setOrientation(LinearLayout.VERTICAL);
++        root.setBackgroundColor(0xfff7faff);
++        root.setLayoutDirection(UiText.direction());
++        setContentView(root);
++
++        ScrollView scroll=new ScrollView(this);
++        scroll.setFillViewport(true);
++        scroll.setClipToPadding(false);
++        root.addView(scroll,new LinearLayout.LayoutParams(-1,-1));
++
++        body=new LinearLayout(this);
++        body.setOrientation(LinearLayout.VERTICAL);
++        body.setPadding(dp(18),dp(18),dp(18),dp(28));
++        scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
++
++        // Single premium home header — no duplicated REBAR IT CLONE title.
++        FrameLayout header=new FrameLayout(this);
++        body.addView(header,new LinearLayout.LayoutParams(-1,dp(100)));
++
++        LinearLayout brandBox=new LinearLayout(this);
++        brandBox.setOrientation(LinearLayout.VERTICAL);
++        brandBox.setGravity(Gravity.CENTER);
++        TextView brand=label("REBAR IT CLONE",30,0xff0d1830,true);
++        brand.setGravity(Gravity.CENTER);
++        brand.setTextDirection(View.TEXT_DIRECTION_LTR);
++        brand.setLetterSpacing(0.02f);
++        brandBox.addView(brand,new LinearLayout.LayoutParams(-2,-2));
++
++        TextView version=label(receiveText("وەشانی نوێ  ","Version  ","الإصدار  ")+versionName(),12,0xff2459ea,true);
++        version.setGravity(Gravity.CENTER);
++        version.setPadding(dp(14),dp(6),dp(14),dp(6));
++        version.setBackground(box(0xffeaf0ff,22));
++        LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);
++        vp.gravity=Gravity.CENTER;
++        vp.topMargin=dp(10);
++        brandBox.addView(version,vp);
++
++        FrameLayout.LayoutParams brandLp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER);
++        header.addView(brandBox,brandLp);
++
++        TextView menu=label("⋮",28,0xff5f6f86,true);
++        menu.setGravity(Gravity.CENTER);
++        menu.setContentDescription(UiText.t(262));
++        FrameLayout.LayoutParams menuLp=new FrameLayout.LayoutParams(dp(42),dp(48),Gravity.END|Gravity.TOP);
++        header.addView(menu,menuLp);
++        menu.setFocusable(true);
++        menu.setOnClickListener(this::showMainMenu);
++
++        premiumHomeCard(
++                receiveText("مۆبايل بۆ مۆبايل","Phone to phone","من هاتف إلى هاتف"),
++                R.drawable.action_clone,0xff1677ff,0xff4ba1ff,0xffeef6ff,()->deviceRoles(false));
++        premiumHomeCard(
++                receiveText("ناردن","Send","إرسال"),
++                R.drawable.action_send,0xff0fbf62,0xff35d97d,0xffeffcf4,this::openSendPicker);
++        premiumHomeCard(
++                receiveText("وەرگرتن","Receive","استقبال"),
++                R.drawable.action_receive,0xff7c3aed,0xffa855f7,0xfff6efff,this::startReceiveQr);
++        premiumHomeCard(
++                receiveText("گواستنەوە بە کێبڵ","Cable transfer","النقل عبر كابل"),
++                R.drawable.action_usb,0xffff3b5c,0xffff6b7f,0xffffeef1,this::usbRoles);
++        Button history=button(receiveText("مێژووی گواستنەوە","Transfer history","سجل النقل"),false,this::showTransferHistory);
++        history.setTextSize(14);
+     }
+     private void showMainMenu(View anchor){
+         PopupMenu options=new PopupMenu(this,anchor);
+@@ -452,13 +501,52 @@
+         options.getMenu().add(onlineUpdate.menuTitle()).setOnMenuItemClickListener(i->{onlineUpdate.checkManually();return true;});options.show();
+     }
+     private void premiumHomeCard(String title,int iconResource,int accentStart,int accentEnd,int pale,Runnable click){
+-        LinearLayout card=new LinearLayout(this);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(dp(16),dp(16),dp(14),dp(16));card.setMinimumHeight(dp(86));card.setBackground(CloneDesign.press(this,CloneDesign.surface(this,Color.WHITE,CloneDesign.LINE,22)));
+-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(10);body.addView(card,cp);
+-        ImageView icon=new ImageView(this);icon.setImageResource(iconResource);icon.setColorFilter(accentStart);icon.setPadding(dp(13),dp(13),dp(13),dp(13));icon.setBackground(box((accentStart&0x00ffffff)|0x14000000,17));icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);card.addView(icon,new LinearLayout.LayoutParams(dp(52),dp(52)));
+-        LinearLayout copy=new LinearLayout(this);copy.setOrientation(LinearLayout.VERTICAL);copy.setPadding(dp(14),0,dp(8),0);card.addView(copy,new LinearLayout.LayoutParams(0,-2,1));copy.addView(label(title,18,INK,true));
+-        String sub=iconResource==R.drawable.action_send?receiveText("فایلەکانت هەڵبژێرە و بینێرە","Choose files and send them","اختر الملفات وأرسلها"):iconResource==R.drawable.action_receive?receiveText("ئامادەی وەرگرتنی فایلەکان بە","Get ready to receive files","استعد لاستقبال الملفات"):receiveText("بە پەیوەندی USB گواستنەوە بکە","Transfer over a USB connection","انقل عبر اتصال USB");
+-        TextView description=label(sub,12,MUTED,false);description.setPadding(0,dp(4),0,0);copy.addView(description);
+-        TextView arrow=label(UiText.direction()==View.LAYOUT_DIRECTION_RTL?"‹":"›",28,0xff9aa8be,false);arrow.setGravity(Gravity.CENTER);card.addView(arrow,new LinearLayout.LayoutParams(dp(26),dp(44)));card.setFocusable(true);card.setOnClickListener(v->click.run());
++        LinearLayout card=new LinearLayout(this);
++        card.setGravity(Gravity.CENTER_VERTICAL);
++        card.setPadding(dp(18),dp(15),dp(16),dp(15));
++
++        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{Color.WHITE,pale});
++        surface.setCornerRadius(dp(28));
++        surface.setStroke(dp(1),0xffe7edf5);
++        card.setBackground(new RippleDrawable(ColorStateList.valueOf((accentStart&0x00ffffff)|0x18000000),surface,null));
++        card.setElevation(dp(2));
++        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
++        card.setMinimumHeight(dp(100));
++        cp.setMargins(0,0,0,dp(14));
++        body.addView(card,cp);
++
++        // Soft circular arrow pill on the leading edge.
++        TextView arrow=label(UiText.direction()==View.LAYOUT_DIRECTION_RTL?"‹":"›",35,accentStart,false);
++        arrow.setGravity(Gravity.CENTER);
++        GradientDrawable arrowBg=box((accentStart&0x00ffffff)|0x12000000,40);
++        arrowBg.setStroke(dp(1),(accentStart&0x00ffffff)|0x26000000);
++        arrow.setBackground(arrowBg);
++        card.addView(arrow,new LinearLayout.LayoutParams(dp(40),dp(40)));
++
++        LinearLayout words=new LinearLayout(this);
++        words.setOrientation(LinearLayout.VERTICAL);
++        words.setGravity(Gravity.CENTER_VERTICAL);
++        words.setPadding(dp(12),0,dp(10),0);
++        card.addView(words,new LinearLayout.LayoutParams(0,-2,1));
++
++        TextView t=label(title,22,0xff101a31,true);
++        t.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
++        words.addView(t,new LinearLayout.LayoutParams(-1,-2));
++
++        ImageView icon=new ImageView(this);
++        icon.setImageResource(iconResource);
++        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
++        icon.setPadding(dp(12),dp(12),dp(12),dp(12));
++        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        GradientDrawable iconBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{accentStart,accentEnd});
++        iconBg.setCornerRadius(dp(24));
++        icon.setBackground(iconBg);
++        icon.setElevation(dp(3));
++        card.addView(icon,new LinearLayout.LayoutParams(dp(64),dp(64)));
++
++        card.setFocusable(true);
++        card.setClickable(true);
++        card.setOnClickListener(v->click.run());
+     }
+ 
+     private void landingCard(String title,String description,String action,int first,int second,Runnable click){
+@@ -515,8 +603,7 @@
+     private void cloneDeviceArt(int drawable){body.addView(new CloneDesign.Devices(this,false),new LinearLayout.LayoutParams(-1,dp(174)));}
+     private void deviceRoles(boolean files){
+         clonePage(files?"fileRoles":"deviceRoles","مۆبایل بۆ مۆبایل","ئەمە مۆبایلە کۆنەکەیە یان نوێیەکە؟",0);
+-        gap(6);TextView info=label(receiveText("ئەم مۆبایلە کامەیە؟ ڕۆڵەکەت هەڵبژێرە.","Which phone is this? Choose its role.","أي هاتف هذا؟ اختر دوره."),14,MUTED,false);info.setGravity(Gravity.CENTER);body.addView(info);
+-        body.addView(new CloneDesign.Devices(this,false),new LinearLayout.LayoutParams(-1,dp(170)));gap(18);
++        gap(14);
+         cloneRoleCard(receiveText("من مۆبایلە تازەکەم","This is the new phone","هذا هو الهاتف الجديد"),receiveText("وەرگرتنی داتا","Receive data","استقبال البيانات"),"↓",0xff18bd69,()->startPermissions(true));
+         cloneRoleCard(receiveText("من مۆبایلە کۆنەکەم","This is the old phone","هذا هو الهاتف القديم"),receiveText("ناردنی داتا","Send data","إرسال البيانات"),"▯",0xff1976f3,()->startPermissions(false));
+     }
+@@ -525,9 +612,10 @@
+     }
+     private void cloneActionCard(String title,String sub,int iconId,int color,Runnable click){
+         LinearLayout card=new LinearLayout(this);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(dp(22),dp(18),dp(22),dp(18));card.setBackground(CloneDesign.press(this,CloneDesign.surface(this,Color.WHITE,CloneDesign.LINE,22)));
++        card.setElevation(dp(2));
+         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,0,0,dp(16));body.addView(card,lp);
+         LinearLayout words=new LinearLayout(this);words.setOrientation(1);card.addView(words,new LinearLayout.LayoutParams(0,-2,1));words.addView(label(title,21,INK,true));if(!sub.isEmpty()){TextView st=label(sub,14,MUTED,false);st.setPadding(0,dp(8),0,0);words.addView(st);}
+-        ImageView icon=new ImageView(this);icon.setImageResource(iconId);icon.setColorFilter(color);icon.setPadding(dp(12),dp(12),dp(12),dp(12));icon.setBackground(box(0xffeef4ff,18));card.addView(icon,new LinearLayout.LayoutParams(dp(64),dp(64)));card.setMinimumHeight(dp(106));card.setOnClickListener(v->click.run());
++        ImageView icon=new ImageView(this);icon.setImageResource(iconId);icon.setColorFilter(Color.WHITE);icon.setPadding(dp(12),dp(12),dp(12),dp(12));icon.setBackground(box(color,18));icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);card.addView(icon,new LinearLayout.LayoutParams(dp(64),dp(64)));card.setMinimumHeight(dp(100));card.setFocusable(true);card.setOnClickListener(v->click.run());
+     }
+     private void usbRoles(){
+         if(busy)return;
+@@ -801,8 +889,7 @@
+                 receiving?"مۆبایلی نوێ":"مۆبایلی کۆن",
+                 receiveText("لە یەک مۆبایل QR دروست بکە و لە ئەوی تر سکان بکە.",
+                         "Create a QR on either phone, then scan it on the other.","أنشئ رمز QR على أحد الهاتفين وامسحه بالهاتف الآخر."),1);
+-        body.addView(new CloneDesign.Devices(this,false),new LinearLayout.LayoutParams(-1,dp(116)));
+-        gap(12);
++        gap(8);
+         cloneActionCard(receiveText("دروستکردنی QR","Create QR","إنشاء رمز QR"),
+                 receiveText("QR پیشان بدە لەم مۆبایلە","Show the code on this phone","اعرض الرمز على هذا الهاتف"),
+                 R.drawable.action_create_qr,0xff1976f3,()->{cloneSourceHost=!receiving;startCloneReceiverHost(cloneBand);});
+--- a/ClonePhone/app/build.gradle
++++ b/ClonePhone/app/build.gradle
+@@ -7,8 +7,8 @@
+         applicationId 'com.abdulla.clonephone'
+         minSdk 23
+         targetSdk 34
+-        versionCode 216
+-        versionName '19.26'
++        versionCode 217
++        versionName '19.27'
+     }
+     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+     kotlinOptions { jvmTarget = '17' }

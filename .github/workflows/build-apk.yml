@@ -5,13 +5,14 @@ on:
   push:
     branches:
       - main
-      - codex/usb-setup-19-26
+      - codex/classic-design-19-27
     paths:
       - 'rebaritclone-source.zip'
       - 'release-notes.txt'
       - 'patches/rebarit-v19.24.patch'
       - 'patches/rebarit-v19.25.patch'
       - 'patches/rebarit-v19.26.patch'
+      - 'patches/rebarit-v19.27.patch'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -53,6 +54,10 @@ jobs:
           fi
           if [ "$SOURCE_VERSION" = "19.25" ]; then
             git apply --directory=source patches/rebarit-v19.26.patch
+            SOURCE_VERSION=19.26
+          fi
+          if [ "$SOURCE_VERSION" = "19.26" ]; then
+            git apply --directory=source patches/rebarit-v19.27.patch
             rm -f rebaritclone-source.zip
             (cd source && zip -qr -X ../rebaritclone-source.zip ClonePhone)
           fi
