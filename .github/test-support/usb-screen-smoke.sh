@@ -2,6 +2,13 @@
 set -euo pipefail
 app=com.abdulla.clonephone
 adb install -g -r source/ClonePhone/app/build/outputs/apk/debug/app-debug.apk
+adb shell wm size 1080x2400
+adb shell wm density 420
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb shell wm dismiss-keyguard
+adb shell am force-stop "$app"
 adb logcat -c
 adb shell am start -W -n "$app/.DesignPreviewActivity" --es language en
 tap_or_check() {
@@ -21,6 +28,8 @@ PY
         [[ -n "$coordinates" ]] && break
     done
     if [[ -z "$coordinates" ]]; then
+        adb shell dumpsys window | sed -n "/mCurrentFocus/p"
+        cat usb-smoke.xml
         adb logcat -d -s AndroidRuntime
         echo "Screen text missing: $text"
         exit 1
