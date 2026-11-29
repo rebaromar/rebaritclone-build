@@ -39,8 +39,8 @@ jobs:
 
           # Apply the reviewed update once; persist this archive only after verification.
           SOURCE_VERSION=$(grep -oE "versionName '[^']+'" source/ClonePhone/app/build.gradle | head -n1 | cut -d"'" -f2)
-          if [ "$SOURCE_VERSION" = "19.22" ]; then
-            git apply --directory=source patches/rebarit-v19.23.patch
+          if [ "$SOURCE_VERSION" = "19.23" ]; then
+            git apply --directory=source patches/rebarit-v19.24.patch
             rm -f rebaritclone-source.zip
             (cd source && zip -qr -X ../rebaritclone-source.zip ClonePhone)
           fi
@@ -88,6 +88,19 @@ jobs:
           javac --release 8 -encoding UTF-8 -d protocol-test-classes source/ClonePhone/app/src/main/java/com/abdulla/clonephone/PermissionPlan.java source/ClonePhone/tests/PermissionPlanTest.java
           java -cp protocol-test-classes com.abdulla.clonephone.PermissionPlanTest
 
+      - name: Test QR round trips for both phone roles
+        shell: bash
+        run: |
+          set -euo pipefail
+          project=source/ClonePhone
+          java_src="$project/app/src/main/java/com/abdulla/clonephone"
+          zxing="$project/app/libs/zxing-core-3.5.3.jar"
+          javac --release 8 -encoding UTF-8 -cp "$zxing" -d protocol-test-classes \
+            .github/test-support/android/util/Base64.java \
+            "$java_src/Pairing.java" "$java_src/SecureChannel.java" "$java_src/TransferFailure.java" \
+            "$project/tests/PairingTest.java"
+          java -cp "protocol-test-classes:$zxing" PairingTest
+
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -130,7 +143,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add rebaritclone-source.zip
-            git commit -m "Update source archive to REBARIT CLONE 19.23"
+            git commit -m "Update source archive to REBARIT CLONE ${VERSION_NAME}"
             git push origin HEAD:main
           fi
 
