@@ -1,0 +1,225 @@
+--- a/ClonePhone/app/build.gradle
++++ b/ClonePhone/app/build.gradle
+@@ -7,8 +7,8 @@
+         applicationId 'com.abdulla.clonephone'
+         minSdk 23
+         targetSdk 34
+-        versionCode 215
+-        versionName '19.25'
++        versionCode 216
++        versionName '19.26'
+     }
+     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+     kotlinOptions { jvmTarget = '17' }
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
+@@ -531,11 +531,16 @@
+     }
+     private void usbRoles(){
+         if(busy)return;
+-        stopLink();usbMode=true;senderPaired=false;selectedUsbChannel=null;usbReconnectAttempts=0;selection.clear();usbSourceAppSelectionCache.clear();usbControllerAppSelectionCache.clear();usbApprovedManifest="";usbControllerAuthorized=false;usbSourceSessionAccepted=false;receivingBatch=null;clearUsbResumeState();
+-        clonePage("usbRoles",receiveText("گواستنەوە بە USB","USB transfer","النقل عبر USB"),receiveText("ڕۆڵی ئەم مۆبایلە هەڵبژێرە","Choose this phone’s role","اختر دور هذا الهاتف"),0);
+-        body.addView(new CloneDesign.Devices(this,false),new LinearLayout.LayoutParams(-1,dp(174)));gap(16);
+-        cloneRoleCard(receiveText("مۆبایلی تازە","New phone","الهاتف الجديد"),"","↓",BLUE,this::usbReceiverSetup);
+-        cloneRoleCard(receiveText("مۆبایلی کۆن","Old phone","الهاتف القديم"),"","↑",0xff168e78,this::startUsbSourcePermissions);
++        stopLink();usbMode=true;phoneCloneSource=false;phoneCloneController=false;cloneSourceHost=false;senderPaired=false;selectedUsbChannel=null;usbReconnectAttempts=0;selection.clear();usbSourceAppSelectionCache.clear();usbControllerAppSelectionCache.clear();usbApprovedManifest="";usbControllerAuthorized=false;usbSourceSessionAccepted=false;receivingBatch=null;clearUsbResumeState();
++        page("usbRoles",receiveText("گواستنەوە بە کێبڵ","Cable transfer","النقل عبر كابل"),
++                receiveText("بە کێبڵی داتا هەردوو مۆبایل بەیەکەوە ببەستە، پاشان ڕۆڵی هەر مۆبایلێک هەڵبژێرە.",
++                        "Connect the phones with a data cable, then choose the role on each phone.",
++                        "صِل الهاتفين بكابل بيانات، ثم اختر دور كل هاتف."),0);
++        body.addView(new CableArt(this),new LinearLayout.LayoutParams(-1,dp(112)));gap(14);
++        cloneRoleCard(receiveText("مۆبایلی نوێ","New phone","الهاتف الجديد"),
++                receiveText("داتا وەردەگرێت","Receives data","يستقبل البيانات"),"↓",BLUE,this::usbReceiverSetup);
++        cloneRoleCard(receiveText("مۆبایلی کۆن","Old phone","الهاتف القديم"),
++                receiveText("داتا دەنێرێت","Sends data","يرسل البيانات"),"↑",0xff168e78,this::startUsbSourcePermissions);
+     }
+ 
+     private void darkRole(String title,String description,String glyph,int accent,Runnable click){
+@@ -1257,12 +1262,11 @@
+         if(busy)return;
+         if(receiving&&Build.VERSION.SDK_INT<29&&folder==null){resumeUsbFolder=true;chooseFolder();return;}
+         stopLink();usbMode=true;linking=true;int token=++linkGeneration;
+-        page("usb",UiText.t(92),UiText.t(93),1);
+-        body.addView(new CableArt(this),new LinearLayout.LayoutParams(-1,dp(150)));gap(12);
+-        summaryCard(receiving?UiText.t(94):UiText.t(95));
+-        note(UiText.t(96));
+-        status=summaryCard(UiText.t(97));status.setTextColor(BLUE);
+-        button(UiText.t(29),false,()->{stopLink();if(receiving)usbReceiverSetup();else usbRoles();});
++        usbConnectionPage(receiving,null);
++        status=summaryCard(receiveText("چاوەڕێی پەیوەندیی کێبڵ…","Waiting for the cable connection…","في انتظار اتصال الكابل…"));
++        status.setTextColor(BLUE);
++        if(Build.VERSION.SDK_INT>=30)status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
++        button(UiText.t(29),false,this::usbRoles);
+         try{usb.start(receiving,new UsbLink.Listener(){
+             public void ready(InputStream in,OutputStream out){
+                 if(isDestroyed()||token!=linkGeneration)return;linking=false;
+@@ -1282,26 +1286,31 @@
+                     usbReconnectAttempts=Math.min(Integer.MAX_VALUE-1,usbReconnectAttempts+1);showReconnectWaiting();
+                     int retryToken=linkGeneration;main.postDelayed(()->{if(!isDestroyed()&&!cancelled&&!busy&&usbAutoResume&&retryToken==linkGeneration)startUsb(receiving);},usbRetryDelay());return;
+                 }
+-                if(receiving){usbReceiverSetup(false);note("USB پەیوەندی نەکرا. کێبڵی Data بەکاربهێنە، USB permission = Allow.");}
+-                else{usbRoles();note("USB پەیوەندی نەکرا. کێبڵی Data بەکاربهێنە و USB permission ڕێگەپێبدە.");}
+-                toast(reason);
++                usbConnectionPage(receiving,reason);
+             }
+         });}catch(Throwable e){
+             linking=false;clearUsbAttemptState();
+-            if(receiving)usbReceiverSetup(false);else usbRoles();
+-            toast("USB نەتوانرا دەستپێبکات • دووبارە هەوڵ بدە");
+-        }
+-    }
+-    private void usbReceiverSetup(){usbReceiverSetup(true);}
+-    private void usbReceiverSetup(boolean autoStart){
+-        if(busy)return;stopLink();usbMode=true;
+-        page("usbReceiver",UiText.t(102),UiText.t(273),1);
+-        body.addView(new CableArt(this),new LinearLayout.LayoutParams(-1,dp(180)));gap(18);
+-        summaryCard("1. کێبڵی USB-C پەیوەست بکە");gap(10);summaryCard("2. ئەم مۆبایلە لیستی داتاکانی مۆبایلی کۆن دەبینێت");gap(10);summaryCard("3. لێرە دیاری بکە چی وەربگریت؛ کۆنەکە تەنها ڕەزامەندی دەدات");gap(16);
+-        Button usbReceive=button("↓  وەرگرتن بە USB",true,()->startUsb(true));usbReceive.setTextSize(18);usbReceive.setMinHeight(dp(68));
+-        note("کێبڵی USB-C پەیوەست بکە؛ وەرگر خۆکارانە چاوەڕێ دەکات. ئەگەر Android داوای USB permission کرد، Allow هەڵبژێرە.");
+-        if(autoStart)main.postDelayed(()->{if(!isDestroyed()&&!busy&&"usbReceiver".equals(screen))startUsb(true);},500);
+-        button(UiText.t(29),false,()->home());
++            usbConnectionPage(receiving,receiveText("USB دەستی پێ نەکرد.","USB could not start.","تعذّر بدء USB."));
++        }
++    }
++    private void usbReceiverSetup(){startUsb(true);}
++    private void usbConnectionPage(boolean receiving,String failure){
++        String role=receiving?receiveText("مۆبایلی نوێ","New phone","الهاتف الجديد")
++                :receiveText("مۆبایلی کۆن","Old phone","الهاتف القديم");
++        page("usb",role,receiveText("گواستنەوە بە کێبڵ","Cable transfer","النقل عبر كابل"),1);
++        body.addView(new CableArt(this),new LinearLayout.LayoutParams(-1,dp(120)));gap(12);
++        if(failure==null){
++            note(receiveText("کێبڵی داتا پەیوەست بکە. ئەگەر Android داوای مۆڵەتی USB کرد، Allow هەڵبژێرە.",
++                    "Connect a data cable. If Android asks for USB access, tap Allow.",
++                    "صِل كابل بيانات. إذا طلب Android إذن USB، اضغط سماح."));
++            return;
++        }
++        summaryCard(failure);
++        note(receiveText("شاشەی هەردوو مۆبایل کراوە بهێڵەوە. کێبڵەکە دەربکە و دووبارە بیبەستەوە.",
++                "Keep both phones unlocked. Unplug the data cable and plug it back in.",
++                "أبقِ الهاتفين مفتوحين. افصل كابل البيانات ثم أعد توصيله."));
++        button(receiveText("دووبارە هەوڵ بدە","Try again","حاول مجددًا"),true,()->startUsb(receiving));
++        button(receiveText("گۆڕینی ڕۆڵی مۆبایل","Change phone role","تغيير دور الهاتف"),false,this::usbRoles);
+     }
+     private static class CableArt extends View{
+         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+@@ -1637,6 +1646,12 @@
+                 if(restartReceiveBand){restartReceiveBand=false;cancelled=false;int token=linkGeneration;main.postDelayed(()->{if(!isDestroyed()&&token==linkGeneration&&"hotspot".equals(screen))beginHotspot();},250);return;}
+                 if(success){
+                     clearUsbAttemptState();clearRecoveryState();resultPage(true,result,receiving);if(receiving&&!receivedApps.isEmpty())installReceivedApps();
++                }else if(usbMode&&!cancelled&&error!=null&&"USB_ROLE".equals(error.getMessage())){
++                    clearUsbAttemptState();clearRecoveryState();
++                    usbConnectionPage(receiving,receiveText(
++                            "هەمان ڕۆڵ لە هەردوو مۆبایل هەڵبژێردراوە. یەکێک بکە بە کۆن و ئەوی تر بە نوێ.",
++                            "Both phones selected the same role. Choose Old phone on one and New phone on the other.",
++                            "اختير الدور نفسه على الهاتفين. اختر الهاتف القديم على أحدهما والهاتف الجديد على الآخر."));
+                 }else if(usbMode&&!cancelled&&error!=null&&recoverableUsb(error)){
+                     usbAutoResume=true;usbReconnectAttempts=Math.min(Integer.MAX_VALUE-1,usbReconnectAttempts+1);clearUsbAttemptState();showReconnectWaiting();int retryToken=linkGeneration;main.postDelayed(()->{if(!isDestroyed()&&!cancelled&&!busy&&usbAutoResume&&retryToken==linkGeneration)startUsb(receiving);},usbRetryDelay());
+                 }else{
+@@ -2127,7 +2142,7 @@
+             if(ready){if(phoneCloneController||cloneSourceHost)startCloneReceiverHost(cloneBand);else beginHotspot();}
+             else{if(phoneCloneController||cloneSourceHost){deviceRoles(cloneSourceHost);note(UiText.t(185));}else{receiverSetup();note(UiText.t(185));}}return;
+         }
+-        if(request==FOLDER&&result!=RESULT_OK){resumeFolder=false;if(resumeUsbFolder){resumeUsbFolder=false;usbReceiverSetup();}else if(phoneCloneController)deviceRoles(false);else receiverSetup();return;}
++        if(request==FOLDER&&result!=RESULT_OK){resumeFolder=false;if(resumeUsbFolder){resumeUsbFolder=false;usbRoles();}else if(phoneCloneController)deviceRoles(false);else receiverSetup();return;}
+         if(result!=RESULT_OK||data==null)return;
+         if(request==FOLDER&&data.getData()!=null){folder=data.getData();if(resumeUsbFolder){resumeUsbFolder=false;startUsb(true);}else if(resumeFolder){resumeFolder=false;if(phoneCloneController)cloneReceiverChoice();else beginHotspot();}else receiverSetup();}
+         if(request==SCAN){usePair(data.getStringExtra("pairing"));}
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/UsbLink.kt
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/UsbLink.kt
+@@ -104,8 +104,9 @@
+                             closeStreams()
+                             connected = false
+                             state = State.DISCOVERING
+-                        } else if (!connected && !permissionGate.isPending() &&
+-                            state != State.OPENING && state != State.SWITCHING) {
++                        } else if (!connected && state != State.OPENING && state != State.SWITCHING) {
++                            if (d != null) permissionGate.detached(devicePermissionKey(d))
++                            if (permissionGate.isPending()) return
+                             state = State.DISCOVERING
+                             pollSoon(120)
+                         }
+@@ -117,8 +118,9 @@
+                             closeStreams()
+                             connected = false
+                             state = State.DISCOVERING
+-                        } else if (!connected && !permissionGate.isPending() &&
+-                            state != State.OPENING && state != State.SWITCHING) {
++                        } else if (!connected && state != State.OPENING && state != State.SWITCHING) {
++                            if (a != null) permissionGate.detached(accessoryPermissionKey(a))
++                            if (permissionGate.isPending()) return
+                             state = State.DISCOVERING
+                             pollSoon(120)
+                         }
+@@ -275,12 +277,17 @@
+         }
+     }
+ 
++    private fun accessoryPermissionKey(accessory: UsbAccessory) = "A:${safeAccessoryIdentity(accessory)}"
++
++    private fun devicePermissionKey(device: UsbDevice) =
++        "D:${device.deviceName}:${device.vendorId}:${device.productId}"
++
+     private fun tryAccessory(): Boolean {
+         val list = try { manager.accessoryList } catch (_: SecurityException) { null } ?: return false
+         for (accessory in list) {
+             if (!matchesAccessory(accessory)) continue
+             if (!manager.hasPermission(accessory)) {
+-                val key = "A:${safeAccessoryIdentity(accessory)}"
++                val key = accessoryPermissionKey(accessory)
+                 return requestPermissionOnce(key) { manager.requestPermission(accessory, it) }
+             }
+             state = State.OPENING
+@@ -301,7 +308,7 @@
+             // start AOA again or ask permission for another normal-mode enumeration.
+             if (waitingForAoa && !isAoa(device)) continue
+             if (!manager.hasPermission(device)) {
+-                val key = "D:${device.deviceName}:${device.vendorId}:${device.productId}"
++                val key = devicePermissionKey(device)
+                 return requestPermissionOnce(key) { manager.requestPermission(device, it) }
+             }
+             state = if (isAoa(device)) State.OPENING else State.SWITCHING
+@@ -368,8 +375,9 @@
+                 if (sent != bytes.size) throw IOException("AOA_IDENT")
+             }
+             if (!valid(token)) throw IOException("USB_CANCELLED")
+-            val started = connection.controlTransfer(0x40, AOA_START, 0, 0, null, 0, CONTROL_TIMEOUT_MS)
+-            if (started < 0) throw IOException("AOA_START")
++            // The peer can disconnect its original endpoint before this call returns.
++            // Only a matching accessory enumeration confirms that the switch worked.
++            connection.controlTransfer(0x40, AOA_START, 0, 0, null, 0, CONTROL_TIMEOUT_MS)
+             connection.close()
+             main.post {
+                 if (!valid(token)) return@post
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/UsbPermissionGate.java
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/UsbPermissionGate.java
+@@ -27,5 +27,13 @@
+         return true;
+     }
+ 
++    void detached(String key) {
++        attempted.remove(key);
++        if (key.equals(pending)) {
++            pending = null;
++            sequence++;
++        }
++    }
++
+     void reset() { pending = null; attempted.clear(); sequence++; }
+ }
+--- a/ClonePhone/tests/UsbPermissionGateTest.java
++++ b/ClonePhone/tests/UsbPermissionGateTest.java
+@@ -24,6 +24,14 @@
+         check(!gate.complete("aoa-device", aoa), "old session result ignored after reset");
+         check(gate.begin("aoa-device") == UsbPermissionGate.REQUEST, "explicit user retry starts a fresh attempt");
+         check(gate.requestId() != aoa, "retry gets a distinct pending intent identity");
++        int attached = gate.requestId();
++        gate.detached("different-device");
++        check(gate.isPending(), "unrelated detach keeps the active request");
++        gate.detached("aoa-device");
++        check(!gate.isPending(), "detach frees the pending slot");
++        check(gate.begin("aoa-device") == UsbPermissionGate.REQUEST, "reattach permits a new request");
++        check(!gate.complete("aoa-device", attached), "stale detach callback ignored");
++        check(gate.complete("aoa-device", gate.requestId()), "reattached endpoint can be approved");
+         System.out.println("PASS: USB permission serialization, duplicate suppression, stale results and explicit retry");
+     }
+ }
