@@ -248,9 +248,15 @@
              result.password=new String(Base64.decode(p[5], Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING),StandardCharsets.UTF_8);
 --- a/ClonePhone/tests/PairingTest.java
 +++ b/ClonePhone/tests/PairingTest.java
-@@ -8,26 +8,41 @@
+@@ -7,27 +7,49 @@
+ public class PairingTest {
   static void check(boolean ok){if(!ok)throw new AssertionError();}
   static void bad(String value){try{Pairing.parse(value);throw new AssertionError(value);}catch(IllegalArgumentException expected){}}
++ static String decode(LuminanceSource luminance,Map<DecodeHintType,Object> hints)throws ReaderException{
++  MultiFormatReader reader=new MultiFormatReader();
++  try{return reader.decode(new BinaryBitmap(new HybridBinarizer(luminance)),hints).getText();}
++  catch(NotFoundException miss){return reader.decode(new BinaryBitmap(new GlobalHistogramBinarizer(luminance)),hints).getText();}
++ }
   public static void main(String[] args)throws Exception{
 -  String key=SecureChannel.newCode();
 +  String key="0123456789ABCDEF0123456789ABCDEF";
@@ -287,9 +293,11 @@
      }
 -    String image=new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(size,size,pixels)))).getText();
 -    String camera=new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new PlanarYUVLuminanceSource(frame,size,size,0,0,size,size,false)))).getText();
-+    String image=new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(size,size,pixels))),decodeHints).getText();
-+    String camera=new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new PlanarYUVLuminanceSource(frame,size,size,0,0,size,size,false))),decodeHints).getText();
++    try{
++    String image=decode(new RGBLuminanceSource(size,size,pixels),decodeHints);
++    String camera=decode(new PlanarYUVLuminanceSource(frame,size,size,0,0,size,size,false),decodeHints);
      check(image.equals(qrPayload));check(camera.equals(qrPayload));
++    }catch(ReaderException miss){throw new AssertionError("QR decode failed at "+size+"px, rotation "+rotate+", source="+Pairing.parse(qrPayload).sourceHost+", hotspot="+qrPayload.startsWith("rebaritclone:v3"),miss);}
     }
    }
 -  System.out.println("PASS: strict private-address pairing, invalid input rejection, QR image and camera luminance roundtrips at two sizes in four orientations");
@@ -298,11 +306,27 @@
  }
 --- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/ScanActivity.java
 +++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/ScanActivity.java
-@@ -74,6 +74,7 @@
+@@ -11,6 +11,7 @@
+ import android.widget.*;
+ import com.google.zxing.*;
+ import com.google.zxing.common.HybridBinarizer;
++import com.google.zxing.common.GlobalHistogramBinarizer;
+ import java.util.*;
+ import java.util.concurrent.*;
+ import java.util.concurrent.atomic.AtomicBoolean;
+@@ -74,8 +75,13 @@
                          new PlanarYUVLuminanceSource(data,width,height,left,top,cropWidth,cropHeight,false))));
              } catch (NotFoundException centeredMiss) {
                  reader.reset();
+-                result=reader.decode(new BinaryBitmap(new HybridBinarizer(
+-                        new PlanarYUVLuminanceSource(data,width,height,0,0,width,height,false))),hints);
 +                hints.put(DecodeHintType.TRY_HARDER,Boolean.TRUE);
-                 result=reader.decode(new BinaryBitmap(new HybridBinarizer(
-                         new PlanarYUVLuminanceSource(data,width,height,0,0,width,height,false))),hints);
++                LuminanceSource fullFrame=new PlanarYUVLuminanceSource(data,width,height,0,0,width,height,false);
++                try {
++                    result=reader.decode(new BinaryBitmap(new HybridBinarizer(fullFrame)),hints);
++                } catch (NotFoundException fullFrameMiss) {
++                    result=reader.decode(new BinaryBitmap(new GlobalHistogramBinarizer(fullFrame)),hints);
++                }
              }
+             String pairing=result.getText();Pairing.parse(pairing);
+             if(active&&!done){done=true;runOnUiThread(()->{setResult(RESULT_OK,new Intent().putExtra("pairing",pairing));finish();});}
