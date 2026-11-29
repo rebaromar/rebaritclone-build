@@ -16,6 +16,7 @@ on:
       - 'patches/rebarit-v19.28.patch'
       - 'patches/rebarit-v19.29.patch'
       - 'patches/rebarit-v19.30.patch'
+      - 'patches/rebarit-v19.31.patch'
       - '.github/test-support/usb-screen-smoke.sh'
       - '.github/workflows/build-apk.yml'
 
@@ -74,6 +75,10 @@ jobs:
           fi
           if [ "$SOURCE_VERSION" = "19.29" ]; then
             git apply --directory=source patches/rebarit-v19.30.patch
+            SOURCE_VERSION=19.30
+          fi
+          if [ "$SOURCE_VERSION" = "19.30" ]; then
+            git apply --directory=source patches/rebarit-v19.31.patch
             rm -f rebaritclone-source.zip
             (cd source && zip -qr -X ../rebaritclone-source.zip ClonePhone)
           fi

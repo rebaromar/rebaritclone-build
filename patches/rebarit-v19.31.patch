@@ -1,0 +1,322 @@
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
+@@ -130,7 +130,6 @@
+     private File receivingJournal;
+     private boolean migratingReceiveJournal;
+     private String pendingJournalHeader;
+-    private final Map<String,Uri> receivedIdentity=new HashMap<>();
+     private final Map<Integer,SavedFile> resumeTargets=new HashMap<>();
+     private boolean returnHomeAfterJob;
+     private final LinkedHashSet<String> cloneControllerSelectionCache=new LinkedHashSet<>();
+@@ -266,14 +265,6 @@
+     private long freeStorage(){
+         try{android.os.StatFs s=new android.os.StatFs(Environment.getExternalStorageDirectory().getAbsolutePath());return s.getAvailableBytes();}catch(Exception e){return -1;}
+     }
+-    private String preflightText(List<Item> items){
+-        long total=0;boolean unknown=false;for(Item i:items){if(i.size<0)unknown=true;else total+=i.size;}
+-        long free=freeStorage();String storage=free<0?"—":TransferStats.size(free);
+-        return "VIP Transfer Check\n"+items.size()+" files • "+TransferStats.size(total)+(unknown?" +":"")+"\nFree storage: "+storage+"\nBattery: "+batteryPercent()+"%\nPrivacy: Device-to-Device only";
+-    }
+-    private int batteryPercent(){
+-        try{android.os.BatteryManager b=(android.os.BatteryManager)getSystemService(BATTERY_SERVICE);return b.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);}catch(Exception e){return -1;}
+-    }
+     private long remainingStorage(List<Item> items)throws IOException{
+         long[] sizes=new long[items.size()],retained=new long[items.size()];boolean[] done=new boolean[items.size()];
+         for(int n=0;n<items.size();n++){
+@@ -350,36 +341,6 @@
+         String[] codes={"ckb","en","ar"};String[] labels={"کوردی","English","العربية"};int selected=Arrays.asList(codes).indexOf(UiText.language());
+         new AlertDialog.Builder(UiText.context(this)).setTitle(receiveText("زمان","Language","اللغة")).setSingleChoiceItems(labels,selected,(dialog,which)->{UiText.select(this,codes[which]);dialog.dismiss();home();}).setNegativeButton(UiText.t(61),null).show();
+     }
+-    private static final int NIGHT=0xff101f40,LIGHT=0xfff4faff;
+-    private void darkScreen(String id,String title){
+-        closeGallery();
+-        screen=id;root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(NIGHT);root.setLayoutDirection(UiText.direction());root.setPadding(dp(22),dp(12),dp(22),dp(12));setContentView(root);
+-        getWindow().setStatusBarColor(NIGHT);getWindow().setNavigationBarColor(NIGHT);getWindow().getDecorView().setSystemUiVisibility(0);
+-        FrameLayout bar=new FrameLayout(this);root.addView(bar,new LinearLayout.LayoutParams(-1,dp(50)));
+-        if(!id.equals("home")){TextView back=label(UiText.direction()==View.LAYOUT_DIRECTION_RTL?"›":"‹",32,LIGHT,true);back.setGravity(Gravity.CENTER);back.setContentDescription(UiText.t(29));FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(40),-1,Gravity.START|Gravity.CENTER_VERTICAL);bar.addView(back,bp);back.setOnClickListener(v->home());}
+-        LinearLayout brandBox=new LinearLayout(this);brandBox.setOrientation(LinearLayout.VERTICAL);brandBox.setGravity(Gravity.CENTER);
+-        TextView brand=label(id.equals("home")?"REBARIT CLONE":title,id.equals("home")?18:20,LIGHT,true);brand.setGravity(Gravity.CENTER);brand.setTextDirection(View.TEXT_DIRECTION_LTR);brandBox.addView(brand,new LinearLayout.LayoutParams(-2,-2));
+-        if(id.equals("home")){TextView version=label("v"+versionName(),10,0xff8ea6b8,false);version.setGravity(Gravity.CENTER);version.setTextDirection(View.TEXT_DIRECTION_LTR);brandBox.addView(version,new LinearLayout.LayoutParams(-2,-2));}
+-        FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER);bar.addView(brandBox,cp);
+-        TextView menu=label("⋮",28,LIGHT,true);menu.setGravity(Gravity.CENTER);menu.setContentDescription(UiText.t(262));FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(dp(40),-1,Gravity.END|Gravity.CENTER_VERTICAL);bar.addView(menu,mp);
+-        menu.setOnClickListener(v->{PopupMenu options=new PopupMenu(this,menu);options.getMenu().add(receiveText("زمان","Language","اللغة")).setOnMenuItemClickListener(i->{chooseLanguage();return true;});options.getMenu().add(UiText.t(310)).setOnMenuItemClickListener(i->{shareOwnApk();return true;});
+-            options.getMenu().add(UiText.t(290)).setOnMenuItemClickListener(i->{showAppDownloadQr();return true;});options.getMenu().add(onlineUpdate.menuTitle()).setOnMenuItemClickListener(i->{onlineUpdate.checkManually();return true;});options.show();});
+-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));body=new LinearLayout(this);body.setOrientation(1);body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);
+-    }
+-    private void appDownloadPage(){
+-        page("download",UiText.t(290),UiText.t(291),0);
+-        try{
+-            int side=620;BitMatrix matrix=new QRCodeWriter().encode(DOWNLOAD_CATALOG_URL,BarcodeFormat.QR_CODE,side,side);int[] pixels=new int[side*side];
+-            for(int y=0;y<side;y++)for(int x=0;x<side;x++)pixels[y*side+x]=matrix.get(x,y)?Color.BLACK:Color.WHITE;
+-            ImageView qr=new ImageView(this);qr.setImageBitmap(Bitmap.createBitmap(pixels,side,side,Bitmap.Config.ARGB_8888));qr.setContentDescription(UiText.t(292));qr.setScaleType(ImageView.ScaleType.FIT_CENTER);qr.setBackground(box(Color.WHITE,24));qr.setPadding(dp(10),dp(10),dp(10),dp(10));
+-            int width=Math.min(dp(286),getResources().getDisplayMetrics().widthPixels-dp(48));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(width,width);lp.gravity=Gravity.CENTER;body.addView(qr,lp);
+-        }catch(Exception e){throw new IllegalStateException(e);}
+-        gap(18);TextView version=text(UiText.t(295)+versionName(),15,BLUE,true);version.setGravity(Gravity.CENTER);
+-        TextView url=text(DOWNLOAD_CATALOG_URL,13,MUTED,false);url.setTextDirection(View.TEXT_DIRECTION_LTR);url.setGravity(Gravity.CENTER);url.setTextIsSelectable(true);gap(12);
+-        button(UiText.t(293),true,this::openDownloadCatalog);
+-        button(UiText.t(294),false,()->{android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);c.setPrimaryClip(ClipData.newPlainText("rebaritclone download",DOWNLOAD_CATALOG_URL));toast(UiText.t(296));});
+-        button(UiText.t(29),false,this::home);
+-    }
+     private String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "";}}
+     private void showAppDownloadQr(){
+         final String url="https://apk.rebarit.store/apk";
+@@ -545,29 +506,6 @@
+         card.setOnClickListener(v->click.run());
+     }
+ 
+-    private void landingCard(String title,String description,String action,int first,int second,Runnable click){
+-        LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(20),dp(20),dp(20),dp(16));
+-        GradientDrawable background=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{first,second});background.setCornerRadius(dp(20));card.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),background,null));
+-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(0,0,0,dp(14));body.addView(card,cp);
+-        TextView heading=label(title,23,LIGHT,true);card.addView(heading);
+-        TextView sub=label(description,13,Color.WHITE,false);card.addView(sub);
+-        LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.END);footer.setPadding(0,dp(16),0,0);card.addView(footer);
+-        TextView pill=label(action+"  ›",14,Color.WHITE,true);pill.setGravity(Gravity.CENTER);pill.setPadding(dp(20),dp(5),dp(20),dp(5));GradientDrawable border=box(Color.TRANSPARENT,24);border.setStroke(dp(1),0xddffffff);pill.setBackground(border);footer.addView(pill);
+-        card.setFocusable(true);card.setOnClickListener(v->click.run());
+-    }
+-    private void landingUsbCard(String title,String description,String action,int first,int second,Runnable click){
+-        LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(20),dp(18),dp(20),dp(16));
+-        GradientDrawable background=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{first,second});background.setCornerRadius(dp(20));card.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),background,null));
+-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(0,0,0,dp(14));body.addView(card,cp);
+-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER);card.addView(top,new LinearLayout.LayoutParams(-1,-2));
+-        TextView usbBadge=label("USB",20,Color.WHITE,true);usbBadge.setGravity(Gravity.CENTER);usbBadge.setPadding(dp(16),dp(8),dp(16),dp(8));
+-        GradientDrawable badgeBg=box(0x26ffffff,16);badgeBg.setStroke(dp(1),0x90ffffff);usbBadge.setBackground(badgeBg);top.addView(usbBadge);top.setPadding(0,0,0,dp(12));
+-        TextView heading=label(title,23,LIGHT,true);heading.setGravity(Gravity.CENTER);card.addView(heading);
+-        TextView sub=label(description,13,Color.WHITE,false);sub.setGravity(Gravity.CENTER);card.addView(sub);
+-        LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER);footer.setPadding(0,dp(16),0,0);card.addView(footer);
+-        TextView pill=label(action+"  ›",14,Color.WHITE,true);pill.setGravity(Gravity.CENTER);pill.setPadding(dp(20),dp(5),dp(20),dp(5));GradientDrawable border=box(Color.TRANSPARENT,24);border.setStroke(dp(1),0xddffffff);pill.setBackground(border);footer.addView(pill);
+-        card.setFocusable(true);card.setOnClickListener(v->click.run());
+-    }
+     private String cloneWords(String value){
+         switch(value){
+             case "مۆبایل بۆ مۆبایل":return receiveText("مۆبایل بۆ مۆبایل","Phone to phone","من هاتف إلى هاتف");
+@@ -637,24 +575,6 @@
+         }
+     }
+ 
+-    private void darkRole(String title,String description,String glyph,int accent,Runnable click){
+-        LinearLayout card=new LinearLayout(this);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(dp(18),dp(22),dp(18),dp(22));card.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22ffffff),CloneDesign.surface(this,0xff192e54,0xff31466c,22),null));
+-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(0,0,0,dp(16));body.addView(card,cp);
+-        TextView icon=label(glyph,30,NIGHT,true);icon.setGravity(Gravity.CENTER);icon.setBackground(box(accent,15));card.addView(icon,new LinearLayout.LayoutParams(dp(50),dp(54)));
+-        LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setPadding(dp(16),0,dp(10),0);card.addView(words,new LinearLayout.LayoutParams(0,-2,1));words.addView(label(title,21,LIGHT,true));words.addView(label(description,13,0xffa9bdca,false));card.setFocusable(true);card.setOnClickListener(v->click.run());
+-    }
+-    private static class FlowArt extends View{
+-        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+-        FlowArt(Context context){super(context);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+-        @Override protected void onDraw(Canvas canvas){
+-            float w=getWidth(),h=getHeight();
+-            paint.setShader(new RadialGradient(w*.85f,h*.7f,w*.7f,new int[]{0xff123448,0xff10182a,NIGHT},new float[]{0,.55f,1},Shader.TileMode.CLAMP));canvas.drawRect(0,0,w,h,paint);paint.setShader(null);
+-            float unit=Math.min(w/340f,h/160f);canvas.save();canvas.translate((w-340*unit)/2,(h-160*unit)/2);canvas.scale(unit,unit);
+-            for(int i=0;i<2;i++){float x=i==0?62:218;paint.setColor(i==0?0xff293951:0xff254b50);canvas.drawRoundRect(x,12,x+66,144,13,13,paint);paint.setColor(i==0?0xff92a6c4:0xff57dac2);canvas.drawRoundRect(x+7,20,x+59,132,8,8,paint);paint.setColor(0xff152338);canvas.drawRoundRect(x+22,24,x+44,29,3,3,paint);for(int row=0;row<3;row++){paint.setColor(i==0?0xff435a7c:0xff238c82);canvas.drawRoundRect(x+14,47+row*22,x+52,59+row*22,4,4,paint);}}
+-            paint.setColor(0xffb3a9ff);paint.setStrokeWidth(4);paint.setStrokeCap(Paint.Cap.ROUND);canvas.drawLine(150,68,190,68,paint);canvas.drawLine(182,60,190,68,paint);canvas.drawLine(182,76,190,68,paint);paint.setColor(0xff57dac2);canvas.drawLine(190,91,150,91,paint);canvas.drawLine(158,83,150,91,paint);canvas.drawLine(158,99,150,91,paint);canvas.restore();
+-
+-        }
+-    }
+     private void role(String title,String description,String icon,Runnable action){
+         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.HORIZONTAL);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(dp(20),dp(22),dp(20),dp(22));card.setBackground(box(Color.WHITE,22));
+         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(0,0,0,dp(14));body.addView(card,cp);
+@@ -1170,19 +1090,6 @@
+         if(items.isEmpty()){channel.write(UsbCloneProtocol.command(UsbCloneProtocol.ERROR));throw new IOException("SOURCE_PREPARE");}
+         channel.write(UsbCloneProtocol.command(UsbCloneProtocol.ACCEPTED));runOnUiThread(()->{if(!isDestroyed()&&!cancelled)transferPage(true);});sendFiles(channel,items);
+     }
+-    private Set<String> chooseCloneSourceCategories(List<UsbCloneProtocol.Category> inventory)throws Exception{
+-        List<CloneAppPicker.App> availableApps=cloneApps();
+-        CountDownLatch latch=new CountDownLatch(1);approval=latch;Set<String> chosen=new LinkedHashSet<>();
+-        runOnUiThread(()->{
+-            if(isDestroyed()||cancelled){latch.countDown();return;}
+-            closeGallery();screen="cloneSelection";status=null;
+-            root=new CloneSelectionView(this,inventory,availableApps,new CloneSelectionView.Actions(){
+-                public void send(Set<String> categories,Set<String> packages){cloneAppSelection=new LinkedHashSet<>(packages);chosen.addAll(categories);latch.countDown();}
+-                public void back(){returnHomeAfterJob=true;latch.countDown();}
+-            });setContentView(root);
+-        });
+-        try{latch.await();checkCancel();return new LinkedHashSet<>(chosen);}finally{if(approval==latch)approval=null;}
+-    }
+     private void cloneReceiverQrPage(String payload){
+         if(!cloneSourceHost&&hotspotSsid!=null&&!hotspotSsid.isEmpty())nearby().advertise(this::approveNearby,hotspotSsid,()->{pendingNearbyBand=0;});
+         clonePage("cloneReceiverQr",cloneSourceHost?"مۆبایلی کۆن":"مۆبایلی نوێ",cloneSourceHost?receiveText("لە مۆبایلی نوێ QR سکان بکە","Scan with the new phone","امسح بالهاتف الجديد"):NearbyUi.receiverSubtitle(),1);
+@@ -1513,14 +1420,6 @@
+             public void cancelled(){latch.countDown();}
+         },true);});
+         latch.await();approval=null;if(cancelled)throw new IOException("Cancelled");return chosen;
+-    }
+-    private boolean confirmUsbSourceRequest(Set<String> selected,List<UsbCloneProtocol.Category> inventory)throws Exception{
+-        CountDownLatch latch=new CountDownLatch(1);approval=latch;boolean[] yes={false};StringBuilder list=new StringBuilder();long bytes=0;int count=0;boolean unknown=false;
+-        for(UsbCloneProtocol.Category c:inventory)if(selected.contains(c.id)){int shownCount="apps".equals(c.id)?usbSourceAppSelectionCache.size():c.count;list.append("• ").append(usbCategoryName(c.id)).append(" — ").append(shownCount).append("\n");count+=shownCount;if(c.bytes<0)unknown=true;else if(!"apps".equals(c.id))bytes+=c.bytes;}
+-        if(selected.contains("apps")){for(CloneAppPicker.App app:cloneApps())if(usbSourceAppSelectionCache.contains(app.packageName))bytes+=app.bytes;}
+-        final String message=list+"\n"+count+" فایل/تۆمار • "+TransferStats.size(bytes)+(unknown?" +":"")+"\n\nمۆبایلی تازە داوای ئەم داتایانە دەکات.";
+-        runOnUiThread(()->{if(isDestroyed()||cancelled){latch.countDown();return;}approvalDialog=new AlertDialog.Builder(UiText.context(this)).setTitle("ڕەزامەندی بۆ ناردن").setMessage(message).setPositiveButton("ڕێگە دەدەم",(d,w)->{yes[0]=true;latch.countDown();}).setNegativeButton("ڕەتکردنەوە",(d,w)->latch.countDown()).setCancelable(false).create();approvalDialog.show();});
+-        latch.await();approval=null;approvalDialog=null;return yes[0]&&!cancelled;
+     }
+     private void usbControllerSession(SecureChannel channel)throws Exception{
+         usbControllerAuthorized=false;channel.write(UsbCloneProtocol.command(UsbCloneProtocol.INVENTORY_REQUEST));List<UsbCloneProtocol.Category> inventory=UsbCloneProtocol.decodeInventory(channel.read());
+@@ -2018,7 +1917,7 @@
+             if(resumeChoice==0){channel.write(new byte[]{0});throw new IOException("DECLINED");}
+             if(resumeChoice==2){
+                 for(ResumableFile.Entry entry:resumeEntries.values())try{entry.storage.discard();}catch(Exception ignored){}
+-                resumeEntries.clear();resumeTargets.clear();clearReceiveCheckpoint();receivedFiles.clear();receivedIdentity.clear();receivedApps.clear();receivedRecordBackup=false;
++                resumeEntries.clear();resumeTargets.clear();clearReceiveCheckpoint();receivedFiles.clear();receivedApps.clear();receivedRecordBackup=false;
+                 receivingBatch=Long.toString(System.currentTimeMillis());receivingLegacy=null;
+             }
+         }else if(!approved&&!confirm(items)){channel.write(new byte[]{0});throw new IOException("DECLINED");}
+@@ -2026,7 +1925,7 @@
+         if(!sameSession){
+             if(usbMode&&usbAutoResume&&!receivingId.isEmpty())throw new IOException("USB_SOURCE_CHANGED");
+             for(ResumableFile.Entry entry:resumeEntries.values())if(!entry.done)try{entry.storage.discard();}catch(Exception ignored){}
+-            resumeEntries.clear();resumeTargets.clear();clearReceiveCheckpoint();receivedFiles.clear();receivedIdentity.clear();receivedApps.clear();receivedRecordBackup=false;
++            resumeEntries.clear();resumeTargets.clear();clearReceiveCheckpoint();receivedFiles.clear();receivedApps.clear();receivedRecordBackup=false;
+             receivingId=session;receivingManifest=sig;receivingBatch=Long.toString(System.currentTimeMillis());receivingLegacy=null;
+         }
+         if(usbMode)usbApprovedManifest=sig;
+@@ -2066,25 +1965,11 @@
+     }
+ 
+     private void rememberReceived(SavedFile file,Item item){
+-        Item saved=new Item(file.uri,item.name,item.mime,item.size);saved.relativePath=item.relativePath;saved.modified=item.modified;saved.taken=item.taken;receivedFiles.put(file.uri.toString(),saved);receivedIdentity.put(receivedKey(item),file.uri);
++        Item saved=new Item(file.uri,item.name,item.mime,item.size);saved.relativePath=item.relativePath;saved.modified=item.modified;saved.taken=item.taken;receivedFiles.put(file.uri.toString(),saved);
+         if(item.name.equals("calls-selected-backup.json")||item.name.equals("sms-selected-backup.json"))receivedRecordBackup=true;
+         String lower=item.name.toLowerCase(Locale.ROOT);if(lower.endsWith(".rbapp")||lower.endsWith(".apk"))receivedApps.put(file.uri.toString(),item.name);if(lower.endsWith(".vcf"))lastContact=file.uri;
+     }
+ 
+-    private String receivedKey(Item item){return item.name+"\n"+item.size+"\n"+safeRelativePath(item.relativePath);}
+-    private Uri findSessionDuplicate(Item item){return receivedIdentity.get(receivedKey(item));}
+-    private Uri findDuplicate(Item item){
+-        Uri session=findSessionDuplicate(item);if(session!=null)return session;
+-        if(Build.VERSION.SDK_INT<29)return null;
+-        try{
+-            Uri collection=item.mime.startsWith("image/")?MediaStore.Images.Media.EXTERNAL_CONTENT_URI:item.mime.startsWith("video/")?MediaStore.Video.Media.EXTERNAL_CONTENT_URI:item.mime.startsWith("audio/")?MediaStore.Audio.Media.EXTERNAL_CONTENT_URI:MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+-            String path=MediaDestination.relativePath(item.mime,safeRelativePath(item.relativePath),Build.VERSION.SDK_INT);
+-            try(Cursor c=getContentResolver().query(collection,new String[]{MediaStore.MediaColumns._ID},MediaStore.MediaColumns.DISPLAY_NAME+"=? AND "+MediaStore.MediaColumns.SIZE+"=? AND "+MediaStore.MediaColumns.RELATIVE_PATH+"=?",new String[]{item.name,String.valueOf(item.size),path},null)){
+-                if(c!=null&&c.moveToFirst())return ContentUris.withAppendedId(collection,c.getLong(0));
+-            }
+-        }catch(Exception ignored){}
+-        return null;
+-    }
+     private class SavedFile{
+         Uri uri;boolean committed,duplicate;final Item item;
+         SavedFile(Item item,Uri existing,boolean finalized){this.item=item;uri=existing;committed=finalized;}
+--- a/ClonePhone/app/build.gradle
++++ b/ClonePhone/app/build.gradle
+@@ -7,8 +7,8 @@
+         applicationId 'com.abdulla.clonephone'
+         minSdk 23
+         targetSdk 34
+-        versionCode 220
+-        versionName '19.30'
++        versionCode 221
++        versionName '19.31'
+     }
+     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+     kotlinOptions { jvmTarget = '17' }
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/VipDesign.kt
++++ /dev/null
+@@ -1,17 +0,0 @@
+-package com.abdulla.clonephone
+-
+-import android.graphics.Color
+-
+-/** Modern design tokens shared by the Java screens while the app migrates incrementally to Kotlin. */
+-object VipDesign {
+-    @JvmField val BG = Color.rgb(5, 11, 18)
+-    @JvmField val SURFACE = Color.rgb(13, 24, 34)
+-    @JvmField val SURFACE_2 = Color.rgb(18, 34, 46)
+-    @JvmField val TEXT = Color.rgb(244, 250, 255)
+-    @JvmField val MUTED = Color.rgb(142, 166, 184)
+-    @JvmField val CYAN = Color.rgb(0, 218, 255)
+-    @JvmField val VIOLET = Color.rgb(124, 77, 255)
+-    @JvmField val GREEN = Color.rgb(0, 229, 155)
+-    @JvmField val RED = Color.rgb(255, 78, 103)
+-    @JvmField val LINE = Color.rgb(34, 56, 72)
+-}
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/KotlinBridge.kt
++++ /dev/null
+@@ -1,16 +0,0 @@
+-package com.abdulla.clonephone
+-
+-/**
+- * Step 1 of the Java -> Kotlin migration.
+- *
+- * This file intentionally has no Android/UI/transfer side effects. Its presence makes the
+- * production app module compile Kotlin and Java together, so future classes can be migrated
+- * one at a time without touching the working USB/Wi-Fi transfer engine first.
+- */
+-object KotlinBridge {
+-    const val MIGRATION_STAGE: Int = 1
+-    const val JAVA_INTEROP_READY: Boolean = true
+-
+-    @JvmStatic
+-    fun isReady(): Boolean = JAVA_INTEROP_READY
+-}
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/DirectFileTransfer.java
++++ /dev/null
+@@ -1,70 +0,0 @@
+-package com.abdulla.clonephone;
+-
+-import java.io.*;
+-import java.security.MessageDigest;
+-
+-/** Fresh, non-resumable transfer used by USB. Streams directly to destination storage. */
+-public final class DirectFileTransfer {
+-    public interface Progress { void update(long bytes) throws Exception; }
+-    private static final byte READY = 1;
+-    private static final byte SKIP = 2;
+-    private static final byte VERIFIED = 3;
+-
+-    private static MessageDigest sha256() throws Exception { return MessageDigest.getInstance("SHA-256"); }
+-
+-    public static long send(SecureChannel channel, InputStream in, long size, int chunk, Progress progress) throws Exception {
+-        byte[] state = channel.read();
+-        if (state.length != 1) throw new IOException("USB_FILE_STATE");
+-        if (state[0] == SKIP) {
+-            long done = Math.max(0, size);
+-            progress.update(done);
+-            return done;
+-        }
+-        if (state[0] != READY) throw new IOException("USB_FILE_STATE");
+-
+-        MessageDigest hash = sha256();
+-        long bytes = 0;
+-        byte[] data = new byte[Math.min(chunk, SecureChannel.MAX_FRAME)];
+-        for (;;) {
+-            int n = in.read(data);
+-            if (n < 0) break;
+-            if (n == 0) continue;
+-            hash.update(data, 0, n);
+-            channel.writeBuffered(data, n);
+-            bytes += n;
+-            progress.update(bytes);
+-        }
+-        if (size >= 0 && bytes != size) throw new IOException("SOURCE_CHANGED");
+-        channel.write(new byte[0]);
+-        channel.write(hash.digest());
+-        byte[] ack = channel.read();
+-        if (ack.length != 1 || ack[0] != VERIFIED) throw new IOException("USB_VERIFY");
+-        return bytes;
+-    }
+-
+-    public static long receive(SecureChannel channel, OutputStream out, long size, Progress progress) throws Exception {
+-        channel.write(new byte[]{READY});
+-        MessageDigest hash = sha256();
+-        long bytes = 0;
+-        for (;;) {
+-            byte[] data = channel.read();
+-            if (data.length == 0) break;
+-            if (size >= 0 && data.length > size - bytes) throw new IOException("USB_SIZE");
+-            out.write(data);
+-            hash.update(data);
+-            bytes += data.length;
+-            progress.update(bytes);
+-        }
+-        byte[] remoteHash = channel.read();
+-        if (remoteHash.length != 32 || !MessageDigest.isEqual(hash.digest(), remoteHash) || (size >= 0 && bytes != size)) {
+-            throw new IOException("USB_VERIFY");
+-        }
+-        out.flush();
+-        channel.write(new byte[]{VERIFIED});
+-        return bytes;
+-    }
+-
+-    public static void skip(SecureChannel channel) throws Exception {
+-        channel.write(new byte[]{SKIP});
+-    }
+-}
