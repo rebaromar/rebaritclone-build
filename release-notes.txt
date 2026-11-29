@@ -1,5 +1,2 @@
-وەشانی 19.32
-Version-Code: 222
-
-- دیزاینی نوێی شاشەی سەرەکی بە کارت بۆ ناردن، وەرگرتن و USB.
-- دوایین گواستنەوەکان و QR ـی داگرتنی ئەپ لە بەشی خوارەوەن.
+REBARIT CLONE 19.33
+Restores the complete 19.31 app; only version name and code are increased.

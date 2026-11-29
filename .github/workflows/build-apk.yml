@@ -83,7 +83,7 @@ jobs:
             SOURCE_VERSION=19.31
           fi
           if [ "$SOURCE_VERSION" = "19.31" ]; then
-            git apply --directory=source patches/rebarit-v19.32.patch
+            sed -i "s/versionCode 221/versionCode 223/; s/versionName '19.31'/versionName '19.33'/" source/ClonePhone/app/build.gradle
             rm -f rebaritclone-source.zip
             (cd source && zip -qr -X ../rebaritclone-source.zip ClonePhone)
           fi
