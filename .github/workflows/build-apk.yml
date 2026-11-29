@@ -15,6 +15,8 @@ on:
       - 'patches/rebarit-v19.27.patch'
       - 'patches/rebarit-v19.28.patch'
       - 'patches/rebarit-v19.29.patch'
+      - 'patches/rebarit-v19.30.patch'
+      - '.github/test-support/usb-screen-smoke.sh'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -68,6 +70,10 @@ jobs:
           fi
           if [ "$SOURCE_VERSION" = "19.28" ]; then
             git apply --directory=source patches/rebarit-v19.29.patch
+            SOURCE_VERSION=19.29
+          fi
+          if [ "$SOURCE_VERSION" = "19.29" ]; then
+            git apply --directory=source patches/rebarit-v19.30.patch
             rm -f rebaritclone-source.zip
             (cd source && zip -qr -X ../rebaritclone-source.zip ClonePhone)
           fi
@@ -141,7 +147,7 @@ jobs:
         run: |
           # Maven Central can rate-limit requests from shared GitHub runners.
           sed -i 's#mavenCentral()#maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }#g' settings.gradle
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon assembleRelease assembleDebug
 
       - name: Prepare APK
         run: |
@@ -164,6 +170,22 @@ jobs:
             echo "::error::Debug preview activity must not be in a release APK"
             exit 1
           fi
+
+      - name: Test opening cable transfer and choosing both roles on Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64" >/dev/null
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/rebar-usb-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd --name usb-smoke --package "system-images;android-35;google_apis;x86_64" --device pixel_6 --path "$ANDROID_AVD_HOME/usb-smoke.avd" --force
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/usb-smoke.avd" > "$ANDROID_AVD_HOME/usb-smoke.ini"
+          "$ANDROID_HOME/emulator/emulator" -avd usb-smoke -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics > "$RUNNER_TEMP/usb-emulator.log" 2>&1 &
+          timeout 180 adb wait-for-device || { cat "$RUNNER_TEMP/usb-emulator.log"; exit 1; }
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 2; done'
+          adb shell input keyevent 82
+          bash .github/test-support/usb-screen-smoke.sh
 
       - name: Persist verified source archive
         if: github.ref == 'refs/heads/main'

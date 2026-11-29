@@ -1,0 +1,194 @@
+--- a/ClonePhone/app/build.gradle
++++ b/ClonePhone/app/build.gradle
+@@ -7,8 +7,8 @@
+         applicationId 'com.abdulla.clonephone'
+         minSdk 23
+         targetSdk 34
+-        versionCode 219
+-        versionName '19.29'
++        versionCode 220
++        versionName '19.30'
+     }
+     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+     kotlinOptions { jvmTarget = '17' }
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
+@@ -179,8 +179,7 @@
+         usbSourceSessionAccepted=true;
+         usbSourcePermissionFlow=true;setupReceiving=false;setupActive=true;setupWaiting=false;setupIndex=0;
+         setupSteps=PermissionPlan.forUsbSource(Build.VERSION.SDK_INT);
+-        page("permissions",UiText.t(246),"مۆبایلی کۆن: تەنها مۆڵەتە پێویستەکان بۆ خوێندنەوەی داتاکان",0);
+-        note("مۆبایلی تازە دیاری دەکات چی وەربگرێت. مۆڵەتەکانی Android پەسەند بکە.");
++        page("permissions",UiText.t(246),receiveText("مۆڵەتی خوێندنەوەی داتا بدە.","Allow access to the data you want to send.","اسمح بالوصول إلى البيانات التي تريد إرسالها."),0);
+         nextPermission();
+     }
+     private void startStartupPermissions(){
+@@ -616,16 +615,26 @@
+     }
+     private void usbRoles(){
+         if(busy)return;
+-        stopLink();usbMode=true;phoneCloneSource=false;phoneCloneController=false;cloneSourceHost=false;senderPaired=false;selectedUsbChannel=null;usbReconnectAttempts=0;selection.clear();usbSourceAppSelectionCache.clear();usbControllerAppSelectionCache.clear();usbApprovedManifest="";usbControllerAuthorized=false;usbSourceSessionAccepted=false;receivingBatch=null;clearUsbResumeState();
+-        page("usbRoles",receiveText("گواستنەوە بە کێبڵ","Cable transfer","النقل عبر كابل"),
+-                receiveText("بە کێبڵی داتا هەردوو مۆبایل بەیەکەوە ببەستە، پاشان ڕۆڵی هەر مۆبایلێک هەڵبژێرە.",
+-                        "Connect the phones with a data cable, then choose the role on each phone.",
+-                        "صِل الهاتفين بكابل بيانات، ثم اختر دور كل هاتف."),0);
+-        body.addView(new CableArt(this),new LinearLayout.LayoutParams(-1,dp(112)));gap(14);
+-        cloneRoleCard(receiveText("مۆبایلی نوێ","New phone","الهاتف الجديد"),
+-                receiveText("داتا وەردەگرێت","Receives data","يستقبل البيانات"),"↓",BLUE,this::usbReceiverSetup);
+-        cloneRoleCard(receiveText("مۆبایلی کۆن","Old phone","الهاتف القديم"),
+-                receiveText("داتا دەنێرێت","Sends data","يرسل البيانات"),"↑",0xff168e78,this::startUsbSourcePermissions);
++        if(linking){stopLink();usbAutoResume=false;}
++        page("usbRoles",receiveText("گواستنەوە بە کێبڵ","Cable transfer","النقل عبر كابل"),"",0);
++        new UsbSetupView(body).showRoles(()->selectUsbRole(false),()->selectUsbRole(true));
++    }
++
++    private void selectUsbRole(boolean receiving){
++        if(busy||setupActive)return;
++        try{
++            stopLink();
++            usbMode=true;phoneCloneSource=false;phoneCloneController=false;cloneSourceHost=false;
++            senderPaired=false;selectedUsbChannel=null;selection.clear();
++            usbSourceSessionAccepted=false;receivingBatch=null;
++            clearRecoveryState();
++            if(receiving)startUsb(true);else startUsbSourcePermissions();
++        }catch(RuntimeException error){
++            linking=false;
++            android.util.Log.e("UsbSetup","Unable to prepare cable transfer",error);
++            showUsbConnection(receiving,receiveText("USB دەستی پێ نەکرد.","USB could not start.","تعذّر بدء USB."),
++                    ()->selectUsbRole(receiving));
++        }
+     }
+ 
+     private void darkRole(String title,String description,String glyph,int accent,Runnable click){
+@@ -1349,13 +1358,10 @@
+     private void startUsb(boolean receiving){
+         if(busy)return;
+         if(receiving&&Build.VERSION.SDK_INT<29&&folder==null){resumeUsbFolder=true;chooseFolder();return;}
+-        stopLink();usbMode=true;linking=true;int token=++linkGeneration;
+-        usbConnectionPage(receiving,null);
+-        status=summaryCard(receiveText("چاوەڕێی پەیوەندیی کێبڵ…","Waiting for the cable connection…","في انتظار اتصال الكابل…"));
+-        status.setTextColor(BLUE);
+-        if(Build.VERSION.SDK_INT>=30)status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+-        button(UiText.t(29),false,this::usbRoles);
+-        try{usb.start(receiving,new UsbLink.Listener(){
++        try{
++            stopLink();usbMode=true;linking=true;int token=++linkGeneration;
++            status=showUsbConnection(receiving,null,()->startUsb(receiving));
++            usb.start(receiving,new UsbLink.Listener(){
+             public void ready(InputStream in,OutputStream out){
+                 if(isDestroyed()||token!=linkGeneration)return;linking=false;
+                 if(!receiving){
+@@ -1376,37 +1382,20 @@
+                 }
+                 usbConnectionPage(receiving,reason);
+             }
+-        });}catch(Throwable e){
++        });}catch(RuntimeException e){
+             linking=false;clearUsbAttemptState();
++            android.util.Log.e("UsbSetup","Unable to start cable connection",e);
+             usbConnectionPage(receiving,receiveText("USB دەستی پێ نەکرد.","USB could not start.","تعذّر بدء USB."));
+         }
+     }
+-    private void usbReceiverSetup(){startUsb(true);}
+     private void usbConnectionPage(boolean receiving,String failure){
++        showUsbConnection(receiving,failure,()->startUsb(receiving));
++    }
++    private TextView showUsbConnection(boolean receiving,String failure,Runnable retry){
+         String role=receiving?receiveText("مۆبایلی نوێ","New phone","الهاتف الجديد")
+                 :receiveText("مۆبایلی کۆن","Old phone","الهاتف القديم");
+-        page("usb",role,receiveText("گواستنەوە بە کێبڵ","Cable transfer","النقل عبر كابل"),1);
+-        body.addView(new CableArt(this),new LinearLayout.LayoutParams(-1,dp(120)));gap(12);
+-        if(failure==null){
+-            note(receiveText("کێبڵی داتا پەیوەست بکە. ئەگەر Android داوای مۆڵەتی USB کرد، Allow هەڵبژێرە.",
+-                    "Connect a data cable. If Android asks for USB access, tap Allow.",
+-                    "صِل كابل بيانات. إذا طلب Android إذن USB، اضغط سماح."));
+-            return;
+-        }
+-        summaryCard(failure);
+-        note(receiveText("شاشەی هەردوو مۆبایل کراوە بهێڵەوە. کێبڵەکە دەربکە و دووبارە بیبەستەوە.",
+-                "Keep both phones unlocked. Unplug the data cable and plug it back in.",
+-                "أبقِ الهاتفين مفتوحين. افصل كابل البيانات ثم أعد توصيله."));
+-        button(receiveText("دووبارە هەوڵ بدە","Try again","حاول مجددًا"),true,()->startUsb(receiving));
+-        button(receiveText("گۆڕینی ڕۆڵی مۆبایل","Change phone role","تغيير دور الهاتف"),false,this::usbRoles);
+-    }
+-    private static class CableArt extends View{
+-        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+-        CableArt(Context c){super(c);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+-        protected void onDraw(Canvas c){float scale=Math.min(getWidth()/340f,getHeight()/175f);c.save();c.translate((getWidth()-340*scale)/2,(getHeight()-175*scale)/2);c.scale(scale,scale);
+-            p.setColor(0xffe9e8ff);c.drawRoundRect(0,0,340,175,24,24,p);
+-            for(int n=0;n<2;n++){float x=n==0?53:231;p.setColor(n==0?0xff627089:BLUE);c.drawRoundRect(x,18,x+56,126,10,10,p);p.setColor(Color.WHITE);c.drawRoundRect(x+5,24,x+51,117,6,6,p);p.setColor(0xffd5d9ed);c.drawRoundRect(x+18,28,x+38,32,2,2,p);p.setColor(n==0?0xff627089:BLUE);c.drawCircle(x+28,72,12,p);}
+-            p.setColor(BLUE);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(5);Path cable=new Path();cable.moveTo(81,125);cable.lineTo(81,142);cable.cubicTo(81,165,259,165,259,142);cable.lineTo(259,125);c.drawPath(cable,p);p.setStyle(Paint.Style.FILL);c.drawRoundRect(73,121,89,132,3,3,p);c.drawRoundRect(251,121,267,132,3,3,p);p.setTextSize(16);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextAlign(Paint.Align.CENTER);c.drawText("USB-C",170,80,p);c.restore();}
++        page("usb",role,"",0);
++        return new UsbSetupView(body).showConnection(failure,retry,this::usbRoles);
+     }
+     private void receiverSetup(){
+         page("receiver",UiText.t(99),UiText.t(100),1);
+@@ -1764,7 +1753,6 @@
+         if(!usbMode)return;
+         usbControllerAuthorized=false;
+     }
+-    private void clearUsbResumeState(){clearRecoveryState();}
+     private void startTransferService(){try{Intent i=new Intent(this,TransferService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}catch(Exception ignored){}}
+     private void stopTransferService(){try{stopService(new Intent(this,TransferService.class));}catch(Exception ignored){}}
+     private void markInterrupted(boolean active){getSharedPreferences("transfer_recovery",MODE_PRIVATE).edit().putBoolean("interrupted",active).putLong("time",System.currentTimeMillis()).apply();}
+--- /dev/null
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/UsbSetupView.kt
+@@ -0,0 +1,58 @@
++package com.abdulla.clonephone
++
++import android.view.View
++import android.widget.Button
++import android.widget.LinearLayout
++import android.widget.TextView
++
++/** The cable setup asks for the phone role, then shows one connection status. */
++internal class UsbSetupView(private val body: LinearLayout) {
++    private val context = body.context
++
++    fun showRoles(oldPhone: Runnable, newPhone: Runnable) {
++        message(words(
++            "کێبڵی داتا بە هەردوو مۆبایلەکە ببەستە.",
++            "Connect both phones with a data cable.",
++            "صِل الهاتفين بكابل بيانات."
++        ))
++        action(words("مۆبایلی کۆن · ناردن", "Old phone · Send", "الهاتف القديم · إرسال"), true, oldPhone)
++        action(words("مۆبایلی نوێ · وەرگرتن", "New phone · Receive", "الهاتف الجديد · استقبال"), false, newPhone)
++    }
++
++    fun showConnection(failure: String?, retry: Runnable, changeRole: Runnable): TextView {
++        val status = message(failure ?: words(
++            "چاوەڕێی پەیوەندیی کێبڵ…", "Waiting for cable connection…", "في انتظار اتصال الكابل…"
++        ))
++        status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
++        if (failure == null) {
++            message(words(
++                "ئەگەر داوای مۆڵەتی USB کرا، Allow هەڵبژێرە.",
++                "If Android asks for USB access, tap Allow.",
++                "إذا طلب Android إذن USB، اضغط سماح."
++            ))
++        } else {
++            action(words("دووبارە هەوڵ بدە", "Try again", "حاول مجددًا"), true, retry)
++        }
++        action(words("گۆڕینی ڕۆڵ", "Change phone role", "تغيير دور الهاتف"), false, changeRole)
++        return status
++    }
++
++    private fun message(value: String): TextView {
++        val text = CloneDesign.text(context, value, 16, CloneDesign.INK, false)
++        text.setPadding(0, 0, 0, CloneDesign.dp(context, 12))
++        body.addView(text, LinearLayout.LayoutParams(-1, -2))
++        return text
++    }
++
++    private fun action(title: String, primary: Boolean, click: Runnable) {
++        val button = Button(context)
++        button.text = title
++        CloneDesign.button(button, primary)
++        button.setOnClickListener { click.run() }
++        val params = LinearLayout.LayoutParams(-1, -2)
++        params.bottomMargin = CloneDesign.dp(context, 12)
++        body.addView(button, params)
++    }
++
++    private fun words(ckb: String, en: String, ar: String) = CloneDesign.words(ckb, en, ar)
++}

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+app=com.abdulla.clonephone
+adb install -g -r source/ClonePhone/app/build/outputs/apk/debug/app-debug.apk
+adb logcat -c
+adb shell am start -W -n "$app/.DesignPreviewActivity" --es language en
+tap_or_check() {
+    local text="$1" coordinates=""
+    for attempt in {1..5}; do
+        adb shell uiautomator dump /sdcard/usb-smoke.xml >/dev/null
+        adb pull /sdcard/usb-smoke.xml usb-smoke.xml >/dev/null
+        coordinates=$(python3 - "$text" <<'PY'
+import re, sys, xml.etree.ElementTree as xml
+for node in xml.parse("usb-smoke.xml").iter("node"):
+    if node.get("text") == sys.argv[1]:
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+        print((x1+x2)//2, (y1+y2)//2)
+        break
+PY
+)
+        [[ -n "$coordinates" ]] && break
+    done
+    if [[ -z "$coordinates" ]]; then
+        adb logcat -d -s AndroidRuntime
+        echo "Screen text missing: $text"
+        exit 1
+    fi
+    if [[ "${2:-}" == tap ]]; then
+        read -r x y <<< "$coordinates"
+        adb shell input tap "$x" "$y"
+    fi
+}
+tap_or_check 'Cable transfer' tap
+tap_or_check 'New phone · Receive' tap
+tap_or_check 'Change phone role' tap
+tap_or_check 'Old phone · Send' tap
+tap_or_check 'Change phone role'
+adb logcat -d -s AndroidRuntime > usb-runtime.log
+if grep -q 'FATAL EXCEPTION' usb-runtime.log; then
+    cat usb-runtime.log
+    exit 1
+fi
