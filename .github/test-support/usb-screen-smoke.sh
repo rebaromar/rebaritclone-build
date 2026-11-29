@@ -44,6 +44,10 @@ PY
         adb shell input tap "$x" "$y"
     fi
 }
+tap_or_check 'Send'
+tap_or_check 'Receive'
+tap_or_check 'Recent transfers'
+tap_or_check 'No transfers yet.'
 tap_or_check 'Cable transfer' tap
 tap_or_check 'New phone · Receive' tap
 tap_or_check 'Change phone role' tap
