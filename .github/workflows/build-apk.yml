@@ -20,6 +20,7 @@ on:
       - 'patches/rebarit-v19.32.patch'
       - 'patches/rebarit-v19.34.patch'
       - 'patches/rebarit-v19.35.patch'
+      - 'patches/rebarit-v19.36.patch'
       - '.github/test-support/usb-screen-smoke.sh'
       - '.github/workflows/build-apk.yml'
 
@@ -94,6 +95,10 @@ jobs:
           fi
           if [ "$SOURCE_VERSION" = "19.34" ]; then
             git apply --directory=source patches/rebarit-v19.35.patch
+            SOURCE_VERSION=19.35
+          fi
+          if [ "$SOURCE_VERSION" = "19.35" ]; then
+            git apply --directory=source patches/rebarit-v19.36.patch
             rm -f rebaritclone-source.zip
             (cd source && zip -qr -X ../rebaritclone-source.zip ClonePhone)
           fi
@@ -153,6 +158,16 @@ jobs:
             "$java_src/Pairing.java" "$java_src/QrDecoder.java" "$java_src/SecureChannel.java" "$java_src/TransferFailure.java" \
             "$project/tests/PairingTest.java"
           java -cp "protocol-test-classes:$zxing" PairingTest
+
+      - name: Test buffered transfer and recovery
+        run: |
+          set -euo pipefail
+          project=source/ClonePhone
+          java_src="$project/app/src/main/java/com/abdulla/clonephone"
+          javac --release 8 -cp protocol-test-classes -d protocol-test-classes "$java_src/ResumableFile.java" "$project/tests/FastStreamTest.java" "$project/tests/ResumeTest.java" "$project/tests/LargeResumeTest.java"
+          for test in FastStreamTest ResumeTest LargeResumeTest; do
+            java -cp protocol-test-classes "$test"
+          done
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3

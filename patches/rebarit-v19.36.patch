@@ -1,0 +1,166 @@
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
+@@ -1646,9 +1646,7 @@
+         long remaining=transferStats.remainingBytes(moved),elapsed=now-startTime;
+         double rate=Math.max(0,moved-resumedBytes)/Math.max(1,elapsed/1000.0);
+         String all=TransferStats.size(totalBytes)+(totalKnown?"":UiText.t(143));
+-        String info=UiText.t(144)+all+UiText.t(145)+TransferStats.size(moved)+
+-            UiText.t(155)+String.format(Locale.US,"%.1f MB/s",rate/1000000.0)+UiText.t(156)+(remaining==0&&done<count?UiText.t(157):eta(remaining,rate,elapsed));
+-        final String display=info;final int currentKind=force?-1:TransferStats.kind(item.name,item.mime);
++        final int currentKind=force?-1:TransferStats.kind(item.name,item.mime);
+         runOnUiThread(()->{if(!screen.equals("transfer")||isDestroyed())return;String shown=progressPercent(percent);transferNotification(shown+" • "+done+" / "+count,percent,false);if(transferDashboard!=null)transferDashboard.update(percent,shown,index+" / "+count+"  ·  "+item.name,String.format(Locale.US,"%.1f MB/s",rate/1000000.0),remaining==0&&done<count?UiText.t(157):eta(remaining,rate,elapsed),TransferStats.size(moved),all);status.setText(done+" / "+count+receiveText(" فایل تەواو بووە"," files completed"," ملف مكتمل"));for(int kind=0;kind<categoryProgress.length;kind++)if(categoryProgress[kind]!=null)categoryProgress[kind].setText(categoryProgressText(kind,done,currentKind));});
+     }
+     interface Work{void run()throws Exception;}
+@@ -1921,18 +1919,33 @@
+         });
+     }
+     private void sendFiles(SecureChannel channel,List<Item> items)throws Exception{
+-            for(Item item:items)enrichTransferMeta(item);vipTransferStarted=SystemClock.elapsedRealtime();
+             if(items.isEmpty()||items.size()>MAX_FILES)throw new IOException("TOO_MANY");
+-            ByteArrayOutputStream buffer=new ByteArrayOutputStream();DataOutputStream out=new DataOutputStream(buffer);String sig=manifest(items,true);if(sendingId.isEmpty()||!sig.equals(sendingManifest)){sendingId=UUID.randomUUID().toString();sendingManifest=sig;}
+-            saveSenderCheckpoint(items);out.writeUTF(sendingId);out.writeInt(items.size());channel.write(buffer.toByteArray());
+-            for(Item item:items){checkCancel();enrichTransferMeta(item);buffer.reset();out.writeUTF(safeName(item.name));out.writeUTF(validMime(item.mime));out.writeLong(item.size);out.writeUTF(safeRelativePath(item.relativePath));out.writeLong(item.modified);out.writeLong(item.taken);channel.write(buffer.toByteArray());}
++            for(Item item:items){checkCancel();enrichTransferMeta(item);}
++            vipTransferStarted=SystemClock.elapsedRealtime();
++            ByteArrayOutputStream buffer=new ByteArrayOutputStream();
++            DataOutputStream out=new DataOutputStream(buffer);
++            String sig=manifest(items,true);
++            if(sendingId.isEmpty()||!sig.equals(sendingManifest)){sendingId=UUID.randomUUID().toString();sendingManifest=sig;}
++            saveSenderCheckpoint(items);
++            out.writeUTF(sendingId);out.writeInt(items.size());
++            byte[] header=buffer.toByteArray();
++            channel.writeBuffered(header,header.length);
++            for(Item item:items){
++                checkCancel();
++                buffer.reset();
++                out.writeUTF(safeName(item.name));out.writeUTF(validMime(item.mime));out.writeLong(item.size);
++                out.writeUTF(safeRelativePath(item.relativePath));out.writeLong(item.modified);out.writeLong(item.taken);
++                byte[] metadata=buffer.toByteArray();
++                channel.writeBuffered(metadata,metadata.length);
++            }
++            channel.flush();
+             tell(UiText.t(173));expect(channel,1);resetTotals(items);completed=0;int index=0;
++            byte[] transferBuffer=new byte[SecureChannel.MAX_FRAME];
+             for(Item item:items){checkCancel();index++;final int position=index;final boolean[] first={true};long bytes;
+-                try(InputStream in=new BufferedInputStream(openSource(item),1048576)){
+-                    if(in==null)throw new IOException("Source unavailable");
+-                    // Larger frames reduce encryption and I/O overhead for USB transfers.
+-                    int transferChunk=usbMode?Math.max(1024*1024,Math.min(SecureChannel.MAX_FRAME,UsbLink.bulkSize())):1024*1024;
+-                    bytes=ResumableFile.send(channel,in,item.size,transferChunk,n->{checkCancel();if(n<0)return;if(first[0]){resumedBytes+=n;first[0]=false;}updateProgress(position,items.size(),item,n,false);});
++                InputStream source=openSource(item);
++                if(source==null)throw new IOException("Source unavailable");
++                try(InputStream in=source){
++                    bytes=ResumableFile.send(channel,in,item.size,transferBuffer,n->{checkCancel();if(n<0)return;if(first[0]){resumedBytes+=n;first[0]=false;}updateProgress(position,items.size(),item,n,false);});
+                 }
+                 completed++;updateProgress(index,items.size(),item,bytes,true);finishedBytes+=bytes;
+              }TransferCompletion.sender(channel,usbMode);if(!usbMode){clearSenderCheckpoint();markInterrupted(false);}vipHistory("Sent • "+items.size()+" files • "+TransferStats.size(finishedBytes));sendingId="";sendingManifest="";
+@@ -2016,11 +2029,12 @@
+         }catch(Exception error){channel.write(new byte[]{0});throw error;}
+         channel.write(new byte[]{1});resetTotals(items);completed=0;runOnUiThread(()->{if(!isDestroyed()&&!cancelled)transferPage(false);});
+         long[] pending=pendingStorage(items);int index=0;
++        byte[] transferBuffer=new byte[SecureChannel.MAX_FRAME+1];
+         for(Item item:items){
+             checkCancel();index++;final int position=index;final boolean[] first={true};ResumableFile.Entry entry=receiveEntry(index,item);
+             if(!entry.done&&!TransferSpace.fits(pending[index-1],((UriResumeStorage)entry.storage).availableBytes()))throw new IOException("Not enough storage");
+             SavedFile target=resumeTargets.get(index);
+-            long bytes=ResumableFile.receiveDirect(channel,entry,item.size,n->{checkCancel();if(n<0)return;if(first[0]){resumedBytes+=n;first[0]=false;}updateProgress(position,count,item,n,false);},state->{
++            long bytes=ResumableFile.receiveDirect(channel,entry,item.size,transferBuffer,n->{checkCancel();if(n<0)return;if(first[0]){resumedBytes+=n;first[0]=false;}updateProgress(position,count,item,n,false);},state->{
+                 target.commit(item.name);((UriResumeStorage)state.storage).renamed(target.uri);rememberReceived(target,item);
+             });
+             completed++;updateProgress(index,count,item,bytes,true);finishedBytes+=bytes;
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/ResumableFile.java
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/ResumableFile.java
+@@ -80,6 +80,12 @@
+     public static long send(SecureChannel channel, InputStream in, long size, int chunk,
+                             Progress progress) throws Exception {
+         if (size < -1 || chunk < 1 || chunk > SecureChannel.MAX_FRAME) throw new IOException("Invalid file size or chunk");
++        return send(channel,in,size,new byte[chunk],progress);
++    }
++    static long send(SecureChannel channel, InputStream in, long size, byte[] data,
++                     Progress progress) throws Exception {
++        if (size < -1 || data.length < 1 || data.length > SecureChannel.MAX_FRAME)
++            throw new IOException("Invalid file size or chunk");
+         try (SecureChannel.Keepalive keepalive = channel.startKeepalive()) {
+             DataInputStream state = new DataInputStream(new ByteArrayInputStream(channel.read()));
+             long offset = state.readLong(); boolean done = state.readBoolean(); byte[] expected = new byte[32];
+@@ -100,7 +106,7 @@
+             }
+             channel.write(new byte[]{1}); progress.update(offset);
+             if (done) { if (in.read() != -1) throw new IOException("SOURCE_CHANGED"); return offset; }
+-            long bytes = offset; byte[] data = new byte[chunk];
++            long bytes = offset;
+             for (;;) {
+                 keepalive.check(); progress.update(-1);
+                 int read = in.read(data);
+@@ -112,7 +118,7 @@
+                 hash.update(data, 0, read); channel.writeBuffered(data, read); bytes += read; progress.update(bytes);
+             }
+             if (size >= 0 && bytes != size) throw new IOException("SOURCE_CHANGED");
+-            channel.write(new byte[0]); channel.write(hash.digest());
++            channel.writeBuffered(new byte[0],0); channel.write(hash.digest());
+             byte[] ack = channel.read(); if (ack.length != 1 || ack[0] != 2) throw new IOException("Invalid ACK");
+             return bytes;
+         }
+@@ -127,6 +133,10 @@
+     }
+     public static long receiveDirect(SecureChannel channel, Entry entry, long size, Progress progress,
+                                      EntryPublisher publisher) throws Exception {
++        return receiveDirect(channel,entry,size,new byte[SecureChannel.MAX_FRAME+1],progress,publisher);
++    }
++    static long receiveDirect(SecureChannel channel, Entry entry, long size, byte[] data,
++                              Progress progress, EntryPublisher publisher) throws Exception {
+         if (size < -1) throw new IOException("Invalid file size");
+         try (SecureChannel.Keepalive keepalive = channel.startKeepalive()) {
+             MessageDigest hash = hash(); long offset = entry.done ? entry.length : entry.storage.length();
+@@ -148,7 +158,6 @@
+             long bytes = offset;
+             try (RandomAccess file = entry.storage.openWrite()) {
+                 file.seek(offset);
+-                byte[] data=new byte[SecureChannel.MAX_FRAME+1];
+                 for (;;) {
+                     keepalive.check(); progress.update(-1); int length=channel.readInto(data);if(length==0)break;
+                     if (bytes > Long.MAX_VALUE - length || (size >= 0 && length > size - bytes)) throw new IOException("Size mismatch");
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/SecureChannel.java
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/SecureChannel.java
+@@ -59,6 +59,9 @@
+     }
+     public void writeBuffered(byte[] plain, int length) throws Exception {
+         synchronized (writeLock) { writeRecord(plain, length, false); }
++    }
++    public void flush() throws IOException {
++        synchronized (writeLock) { output.flush(); }
+     }
+     private void writeRecord(byte[] plain, int length, boolean heartbeat) throws Exception {
+         if (length < 0 || length > plain.length || length > MAX_FRAME || sent == Long.MAX_VALUE) throw new IOException("Frame limit");
+--- a/ClonePhone/tests/FastStreamTest.java
++++ b/ClonePhone/tests/FastStreamTest.java
+@@ -10,11 +10,16 @@
+   try(ServerSocket listener=new ServerSocket(0)){
+    Future<Long> received=pool.submit(()->{try(Socket socket=listener.accept()){
+     socket.setSoTimeout(10000);SecureChannel c=new SecureChannel(socket.getInputStream(),socket.getOutputStream(),key,true);MessageDigest hash=MessageDigest.getInstance("SHA-256");long bytes=0;
++    for(int i=0;i<1000;i++)if(!Arrays.equals(c.read(),new byte[]{(byte)i}))throw new AssertionError("metadata order");
++    c.write(new byte[]{1});
+     for(;;){byte[] p=c.read();if(p.length==0)break;hash.update(p);bytes+=p.length;}
+     if(!MessageDigest.isEqual(hash.digest(),c.read()))throw new AssertionError("digest");c.write(new byte[]{2});return bytes;
+    }});
+    try(Socket socket=new Socket("127.0.0.1",listener.getLocalPort())){
+     socket.setSoTimeout(10000);SecureChannel c=new SecureChannel(socket.getInputStream(),socket.getOutputStream(),key,false);MessageDigest hash=MessageDigest.getInstance("SHA-256");
++    for(int i=0;i<1000;i++)c.writeBuffered(new byte[]{(byte)i},1);
++    c.flush();
++    if(c.read()[0]!=1)throw new AssertionError("metadata not flushed");
+     for(int i=0;i<256;i++){hash.update(block);c.writeBuffered(block,block.length);}
+     // A short tail catches truncated/final buffered data; no full-block copy required.
+     hash.update(block,0,37);c.writeBuffered(block,37);c.write(new byte[0]);c.write(hash.digest());if(c.read()[0]!=2)throw new AssertionError();
+--- a/ClonePhone/app/build.gradle
++++ b/ClonePhone/app/build.gradle
+@@ -7,8 +7,8 @@
+         applicationId 'com.abdulla.clonephone'
+         minSdk 23
+         targetSdk 34
+-        versionCode 225
+-        versionName '19.35'
++        versionCode 226
++        versionName '19.36'
+     }
+     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+     kotlinOptions { jvmTarget = '17' }
