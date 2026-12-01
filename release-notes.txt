@@ -1,2 +1,5 @@
-REBARIT CLONE 19.33
-Restores the complete 19.31 app; only version name and code are increased.
+وەشانی 19.34
+Version-Code: 224
+
+- کارتی جیاوازی مۆبایل بۆ مۆبایل زیاد کرا.
+- هەردوو ڕۆڵ دەتوانن QR دروست بکەن و سکان بکەن.

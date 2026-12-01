@@ -47,6 +47,16 @@ PY
 tap_or_check 'Send'
 tap_or_check 'Receive'
 tap_or_check 'Transfer history'
+tap_or_check 'Phone to phone' tap
+tap_or_check 'This is the old phone' tap
+tap_or_check 'Create QR'
+tap_or_check 'Scan QR code'
+adb shell input keyevent 4
+tap_or_check 'This is the new phone' tap
+tap_or_check 'Create QR'
+tap_or_check 'Scan QR code'
+adb shell input keyevent 4
+adb shell input keyevent 4
 tap_or_check 'Cable transfer' tap
 tap_or_check 'New phone · Receive' tap
 tap_or_check 'Change phone role' tap

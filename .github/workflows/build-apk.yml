@@ -18,6 +18,7 @@ on:
       - 'patches/rebarit-v19.30.patch'
       - 'patches/rebarit-v19.31.patch'
       - 'patches/rebarit-v19.32.patch'
+      - 'patches/rebarit-v19.34.patch'
       - '.github/test-support/usb-screen-smoke.sh'
       - '.github/workflows/build-apk.yml'
 
@@ -84,6 +85,10 @@ jobs:
           fi
           if [ "$SOURCE_VERSION" = "19.31" ]; then
             sed -i "s/versionCode 221/versionCode 223/; s/versionName '19.31'/versionName '19.33'/" source/ClonePhone/app/build.gradle
+            SOURCE_VERSION=19.33
+          fi
+          if [ "$SOURCE_VERSION" = "19.33" ]; then
+            git apply --directory=source patches/rebarit-v19.34.patch
             rm -f rebaritclone-source.zip
             (cd source && zip -qr -X ../rebaritclone-source.zip ClonePhone)
           fi

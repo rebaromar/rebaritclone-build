@@ -1,0 +1,212 @@
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/MainActivity.java
+@@ -165,7 +165,7 @@
+     private boolean startupPermissionFlow;
+     private boolean senderPaired;
+     private SecureChannel selectedUsbChannel;
+-    private Runnable afterWifiPermission,afterCloneLinkSettings;
++    private Runnable afterWifiPermission,afterCloneLinkSettings,afterCloneFolder;
+     private int linkGeneration;
+     private List<String[]> setupSteps;
+     private int setupIndex;
+@@ -225,10 +225,8 @@
+         boolean receiving=setupReceiving;setupActive=false;setupWaiting=false;
+         if(startupPermissionFlow){startupPermissionFlow=false;getSharedPreferences("permission_onboarding",0).edit().putBoolean("completed",true).apply();home();handleUsbLaunch(getIntent());return;}
+         if(usbSourcePermissionFlow){usbSourcePermissionFlow=false;startUsb(false);return;}
+-        if(receiving){
+-            if(Build.VERSION.SDK_INT<29&&folder==null){resumeFolder=true;chooseFolder();return;}
+-            cloneReceiverChoice();
+-        }else cloneSourceScanPage();
++        if(receiving)cloneReceiverChoice();
++        else cloneSourceScanPage();
+     }
+     private void transferNotification(String message,int percent,boolean finished){
+         NotificationManager manager=getSystemService(NotificationManager.class);
+@@ -438,6 +436,9 @@
+         menu.setFocusable(true);
+         menu.setOnClickListener(this::showMainMenu);
+ 
++        premiumHomeCard(
++                receiveText("مۆبایل بۆ مۆبایل","Phone to phone","من هاتف إلى هاتف"),
++                R.drawable.action_clone,0xff1677ff,0xff4ba1ff,0xffeef6ff,()->deviceRoles(false));
+         premiumHomeCard(
+                 receiveText("ناردن","Send","إرسال"),
+                 R.drawable.action_send,0xff0fbf62,0xff35d97d,0xffeffcf4,this::openSendPicker);
+@@ -536,6 +537,10 @@
+     private void clonePage(String id,String title,String description,int step){page(id,cloneWords(title),cloneWords(description),step);}
+     private void cloneDeviceArt(int drawable){body.addView(new CloneDesign.Devices(this,false),new LinearLayout.LayoutParams(-1,dp(174)));}
+     private void deviceRoles(boolean files){
++        if(busy)return;
++        stopLink();
++        cloneSourceHost=false;phoneCloneSource=false;phoneCloneController=false;
++        pendingPeer=null;senderPaired=false;usbMode=false;
+         clonePage(files?"fileRoles":"deviceRoles","مۆبایل بۆ مۆبایل","ئەمە مۆبایلە کۆنەکەیە یان نوێیەکە؟",0);
+         gap(14);
+         cloneRoleCard(receiveText("من مۆبایلە تازەکەم","This is the new phone","هذا هو الهاتف الجديد"),receiveText("وەرگرتنی داتا","Receive data","استقبال البيانات"),"↓",0xff18bd69,()->startPermissions(true));
+@@ -818,27 +823,21 @@
+         gap(8);
+         cloneActionCard(receiveText("دروستکردنی QR","Create QR","إنشاء رمز QR"),
+                 receiveText("QR پیشان بدە لەم مۆبایلە","Show the code on this phone","اعرض الرمز على هذا الهاتف"),
+-                R.drawable.action_create_qr,0xff1976f3,()->{cloneSourceHost=!receiving;startCloneReceiverHost(cloneBand);});
++                R.drawable.action_create_qr,0xff1976f3,()->startCloneQrAction(receiving,true));
+         cloneActionCard(cloneWords("سکانی QR"),
+                 receiveText("QR ـی مۆبایلەکەی تر بخوێنەوە","Read the code on the other phone","امسح رمز الهاتف الآخر"),
+-                R.drawable.action_scan_qr,0xff14834b,this::scan);
+-        button(receiveText("ڕێگاکانی تر","More connection options","خيارات اتصال أخرى"),false,
+-                ()->showCloneWifiOptions(receiving));
+-        button(UiText.t(29),false,()->{stopLink();deviceRoles(false);});
+-    }
+-    private void showCloneWifiOptions(boolean receiving){
+-        List<String> actions=new ArrayList<>();
+-        actions.add(receiveText("باندی Wi-Fi بۆ دروستکردنی QR","Wi-Fi band for creating QR","نطاق Wi-Fi لإنشاء رمز QR")
+-                +" · "+(cloneBand==HotspotLink.BAND_AUTO?cloneWords("خۆکار"):receiveBandName(cloneBand)));
+-        if(!receiving)actions.add(receiveText("پەیوەستبوونی خۆکار","Automatic connection","الاتصال التلقائي"));
+-        actions.add(receiveText("گواستنەوە بە USB","USB transfer","النقل عبر USB"));
+-        new AlertDialog.Builder(UiText.context(this))
+-                .setTitle(receiveText("ڕێگاکانی تر","More connection options","خيارات اتصال أخرى"))
+-                .setItems(actions.toArray(new String[0]),(dialog,index)->{
+-                    if(index==0)showCloneConnectionSettings();
+-                    else if(!receiving&&index==1)findNearbyClone();
+-                    else usbRoles();
+-                }).setNegativeButton(UiText.t(29),null).show();
++                R.drawable.action_scan_qr,0xff14834b,()->startCloneQrAction(receiving,false));
++        button(cloneWords("ڕێکخستنی پەیوەندی"),false,this::showCloneConnectionSettings);
++        button(UiText.t(29),false,()->deviceRoles(false));
++    }
++    private void startCloneQrAction(boolean receiving,boolean create){
++        if(receiving&&Build.VERSION.SDK_INT<29&&folder==null){
++            afterCloneFolder=()->startCloneQrAction(true,create);
++            chooseFolder();
++            return;
++        }
++        if(create){cloneSourceHost=!receiving;startCloneReceiverHost(cloneBand);}
++        else scan();
+     }
+     private void cloneHostUnavailable(String reason){
+         boolean receiving=!cloneSourceHost;
+@@ -1047,7 +1046,7 @@
+     }
+     private void launchCloneReceiverServer(List<String> hosts){
+         String code=SecureChannel.newCode();hostPairCode=code;
+-        pairText=Pairing.encodeHotspot(hosts,code,hotspotSsid,hotspotPassword)+(cloneSourceHost?":source":"");byte[] key=SecureChannel.parseCode(code);
++        pairText=Pairing.encodeHotspot(hosts,code,hotspotSsid,hotspotPassword)+(cloneSourceHost?":source":":clone");byte[] key=SecureChannel.parseCode(code);
+         job(!cloneSourceHost,()->{
+             listener=new ServerSocket();listener.setReuseAddress(true);listener.bind(new InetSocketAddress(PORT));listener.setSoTimeout(1000);
+             runOnUiThread(()->{if(!isDestroyed()&&!cancelled)cloneReceiverQrPage(pairText);});
+@@ -1145,6 +1144,12 @@
+         final Pairing peer;
+         try{peer=Pairing.parse(value);}catch(IllegalArgumentException error){alert(UiText.t(62),UiText.t(63));return;}
+         boolean cloning=phoneCloneSource||phoneCloneController;
++        if(cloning!=peer.isClone()){
++            alert(UiText.t(62),cloning
++                    ?receiveText("QR لە بەشی مۆبایل بۆ مۆبایل دروست بکە.","Create the QR in Phone to phone.","أنشئ الرمز في قسم من هاتف إلى هاتف.")
++                    :receiveText("ئەم QR ـە بۆ بەشی مۆبایل بۆ مۆبایلە.","This QR belongs to Phone to phone.","هذا الرمز مخصص لقسم من هاتف إلى هاتف."));
++            return;
++        }
+         if(cloning&&peer.sourceHost!=phoneCloneController){
+             alert(UiText.t(62),receiveText("QR ـی مۆبایلی بەرامبەر سکان بکە","Scan the opposite phone role","امسح رمز الهاتف ذي الدور المقابل"));
+             return;
+@@ -1800,7 +1805,7 @@
+         }
+         hostRecoveryInProgress=false;hotspot.performance(true);
+         pairText=hotspotSsid.isEmpty()?Pairing.encode(hosts,hostPairCode):Pairing.encodeHotspot(hosts,hostPairCode,hotspotSsid,hotspotPassword);
+-        if(clone&&cloneSourceHost)pairText+=":source";
++        if(clone)pairText+=cloneSourceHost?":source":":clone";
+         if(socket==null||!socket.isConnected()||socket.isClosed()){if(clone)cloneReceiverQrPage(pairText);else qrPage(pairText);}
+     }
+     private void showReconnectWaiting(){
+@@ -2103,6 +2108,11 @@
+             if(ready){if(phoneCloneController||cloneSourceHost)startCloneReceiverHost(cloneBand);else beginHotspot();}
+             else{if(phoneCloneController||cloneSourceHost){deviceRoles(cloneSourceHost);note(UiText.t(185));}else{receiverSetup();note(UiText.t(185));}}return;
+         }
++        if(request==FOLDER&&afterCloneFolder!=null){
++            Runnable action=afterCloneFolder;afterCloneFolder=null;
++            if(result==RESULT_OK&&data!=null&&data.getData()!=null){folder=data.getData();action.run();}
++            return;
++        }
+         if(request==FOLDER&&result!=RESULT_OK){resumeFolder=false;if(resumeUsbFolder){resumeUsbFolder=false;usbRoles();}else if(phoneCloneController)deviceRoles(false);else receiverSetup();return;}
+         if(result!=RESULT_OK||data==null)return;
+         if(request==FOLDER&&data.getData()!=null){folder=data.getData();if(resumeUsbFolder){resumeUsbFolder=false;startUsb(true);}else if(resumeFolder){resumeFolder=false;if(phoneCloneController)cloneReceiverChoice();else beginHotspot();}else receiverSetup();}
+@@ -2112,7 +2122,7 @@
+             String group=request==SMS_BACKUP_FILES?"sms":"files";busy=true;cancelled=false;loading(UiText.t(186));worker.execute(()->{try{List<Item> list=new ArrayList<>();for(Uri uri:uris){checkCancel();list.add(inspect(uri));}runOnUiThread(()->{if(isDestroyed())return;busy=false;groups.put(group,list);openSendPicker();});}catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;busy=false;categories();alert(UiText.t(187),friendly(e));});}});
+         }
+     }
+-    @Override public void onBackPressed(){if(setupActive){setupActive=false;setupWaiting=false;usbSourcePermissionFlow=false;home();return;}if(linking){stopLink();home();return;}if(busy){new AlertDialog.Builder(UiText.context(this)).setMessage(UiText.t(188)).setPositiveButton(UiText.t(189),(d,w)->cancel()).setNegativeButton(UiText.t(190),null).show();}else if(screen.equals("sendPicker")){if(sendPicker!=null&&sendPicker.back())return;closeGallery();home();}else if(screen.equals("home"))super.onBackPressed();else if(screen.equals("connect"))home();else home();}
++    @Override public void onBackPressed(){if(setupActive){setupActive=false;setupWaiting=false;usbSourcePermissionFlow=false;home();return;}if(linking){stopLink();home();return;}if(busy){new AlertDialog.Builder(UiText.context(this)).setMessage(UiText.t(188)).setPositiveButton(UiText.t(189),(d,w)->cancel()).setNegativeButton(UiText.t(190),null).show();}else if(screen.equals("sendPicker")){if(sendPicker!=null&&sendPicker.back())return;closeGallery();home();}else if(screen.equals("cloneSourceScan")||screen.equals("cloneReceiverChoice"))deviceRoles(false);else if(screen.equals("home"))super.onBackPressed();else if(screen.equals("connect"))home();else home();}
+     @Override protected void onDestroy(){uninstallQueue.clear();uninstallCurrentPackage=null;uninstallPicker=null;if(onlineUpdate!=null)onlineUpdate.destroy();closeGallery();NotificationManager manager=getSystemService(NotificationManager.class);if(manager!=null&&busy)manager.cancel(74);stopLink();cancel();usb.destroy();worker.shutdownNow();super.onDestroy();}
+     private static class Phones extends View{
+         Paint p=new Paint(3);Phones(Context c){super(c);setContentDescription(UiText.t(191));}
+--- a/ClonePhone/app/src/main/java/com/abdulla/clonephone/Pairing.java
++++ b/ClonePhone/app/src/main/java/com/abdulla/clonephone/Pairing.java
+@@ -9,6 +9,8 @@
+     public final List<String> hosts;
+     public final byte[] key;
+     public boolean sourceHost;
++    private boolean cloneReceiverHost;
++    public boolean isClone(){return sourceHost||cloneReceiverHost;}
+     public String ssid="", password="",localAddress="";
+     public Pairing(List<String> hosts, byte[] key) { this.hosts=hosts;this.key=key; }
+     private static String joinHosts(List<String> hosts) { StringBuilder b=new StringBuilder(); for(String h:hosts){ if(b.length()>0)b.append(","); b.append(h); } return b.toString(); }
+@@ -31,13 +33,17 @@
+     }
+     public static Pairing parse(String s) {
+         if(s==null||s.length()>700)throw new IllegalArgumentException("Invalid QR");
+-        s=s.trim();boolean source=s.endsWith(":source");if(source)s=s.substring(0,s.length()-7);
++        s=s.trim();
++        boolean source=s.endsWith(":source");
++        boolean cloneReceiver=s.endsWith(":clone");
++        if(source||cloneReceiver)s=s.substring(0,s.lastIndexOf(':'));
+         String[] p=s.split(":",-1);
+         if(!p[0].equals("rebaritclone")||!((p.length==4&&p[1].equals("v2"))||(p.length==6&&p[1].equals("v3"))))throw new IllegalArgumentException("Use a rebaritclone QR");
+         List<String> hosts=new ArrayList<>();
+         for(String h:p[2].split(",")){if(!local(h)||hosts.size()>=8)throw new IllegalArgumentException("Invalid Wi-Fi address");if(!hosts.contains(h))hosts.add(h);}
+         Pairing result=new Pairing(hosts,SecureChannel.parseCode(p[3]));
+         result.sourceHost=source;
++        result.cloneReceiverHost=cloneReceiver;
+         if(p.length==6){
+             result.ssid=new String(Base64.decode(p[4], Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING),StandardCharsets.UTF_8);
+             result.password=new String(Base64.decode(p[5], Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING),StandardCharsets.UTF_8);
+--- a/ClonePhone/tests/PairingTest.java
++++ b/ClonePhone/tests/PairingTest.java
+@@ -15,22 +15,23 @@
+   String payload=Pairing.encode(Arrays.asList("192.168.43.1","10.0.0.5"),key);
+   Pairing p=Pairing.parse(payload);check(p.hosts.size()==2);check(Arrays.equals(p.key,SecureChannel.parseCode(key)));
+   bad("https://example.com");bad("rebaritclone:v2:127.0.0.1:"+key);bad("rebaritclone:v2:8.8.8.8:"+key);bad("rebaritclone:v2:192.168.999.1:"+key);bad("rebaritclone:v2:172.32.1.1:"+key);bad("rebaritclone:v2:192.168.0.1:1234");bad("rebaritclone:v1:192.168.0.1:"+key);
+-  check(!p.sourceHost && !hp.sourceHost);
++  check(!p.isClone() && !hp.isClone());
+   for(String receiverQr:new String[]{payload,hotspot}){
+    Pairing source=Pairing.parse(receiverQr+":source");
+-   check(source.sourceHost);
+-   Pairing receiver=Pairing.parse(receiverQr);
++   check(source.isClone()&&source.sourceHost);
++   Pairing receiver=Pairing.parse(receiverQr+":clone");
++   check(receiver.isClone()&&!receiver.sourceHost);
+    check(source.hosts.equals(receiver.hosts)&&Arrays.equals(source.key,receiver.key));
+    check(source.ssid.equals(receiver.ssid)&&source.password.equals(receiver.password));
+   }
+-  bad(hotspot+":source:source");
++  bad(hotspot+":source:source");bad(hotspot+":clone:source");bad(hotspot+":source:clone");
+   Map<DecodeHintType,Object> decodeHints=new EnumMap<>(DecodeHintType.class);
+   decodeHints.put(DecodeHintType.POSSIBLE_FORMATS,Collections.singletonList(BarcodeFormat.QR_CODE));
+   decodeHints.put(DecodeHintType.TRY_HARDER,true);
+   Map<EncodeHintType,Object> encodeHints=new EnumMap<>(EncodeHintType.class);
+   encodeHints.put(EncodeHintType.ERROR_CORRECTION,com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.H);
+   encodeHints.put(EncodeHintType.MARGIN,4);
+-  for(String qrPayload:new String[]{payload,hotspot,payload+":source",hotspot+":source"})for(int size:new int[]{280,660}){
++  for(String qrPayload:new String[]{payload,hotspot,payload+":source",hotspot+":source",payload+":clone",hotspot+":clone"})for(int size:new int[]{280,660}){
+    BitMatrix matrix=new QRCodeWriter().encode(qrPayload,BarcodeFormat.QR_CODE,size,size,encodeHints);
+    for(int rotate=0;rotate<4;rotate++){
+     int[] pixels=new int[size*size];byte[] frame=new byte[size*size*3/2];
+--- a/ClonePhone/app/build.gradle
++++ b/ClonePhone/app/build.gradle
+@@ -7,8 +7,8 @@
+         applicationId 'com.abdulla.clonephone'
+         minSdk 23
+         targetSdk 34
+-        versionCode 223
+-        versionName '19.33'
++        versionCode 224
++        versionName '19.34'
+     }
+     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+     kotlinOptions { jvmTarget = '17' }
