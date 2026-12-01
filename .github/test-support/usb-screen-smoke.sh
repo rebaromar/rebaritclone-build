@@ -45,6 +45,10 @@ PY
     fi
 }
 tap_or_check 'Send'
+tap_or_check 'Receive' tap
+tap_or_check 'Create QR'
+tap_or_check 'Scan QR code'
+adb shell input keyevent 4
 tap_or_check 'Receive'
 tap_or_check 'Transfer history'
 tap_or_check 'Phone to phone' tap
@@ -62,6 +66,11 @@ tap_or_check 'New phone · Receive' tap
 tap_or_check 'Change phone role' tap
 tap_or_check 'Old phone · Send' tap
 tap_or_check 'Change phone role'
+adb shell am force-stop "$app"
+adb shell am start -W -n "$app/.DesignPreviewActivity" --es screen selected-files --es language en
+tap_or_check '10 files selected'
+tap_or_check 'Create QR'
+tap_or_check 'Scan QR code'
 adb logcat -d -s AndroidRuntime > usb-runtime.log
 if grep -q 'FATAL EXCEPTION' usb-runtime.log; then
     cat usb-runtime.log
